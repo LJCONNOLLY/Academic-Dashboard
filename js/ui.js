@@ -49,6 +49,8 @@ const PATHS = {
   clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2',
   star: 'M12 4l2.5 5.3 5.5.7-4 4 1 5.8-5-2.8-5 2.8 1-5.8-4-4 5.5-.7z',
   plus: 'M12 5v14M5 12h14',
+  flag: 'M6 21V4h12l-3 4 3 4H6',
+  question: 'M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 17v1',
   sync: 'M5 12a7 7 0 0 1 12-5l2 2M19 5v4h-4M19 12a7 7 0 0 1-12 5l-2-2M5 19v-4h4',
 };
 export const icon = name => s('svg', { viewBox: '0 0 24 24', class: 'icon', 'aria-hidden': 'true', focusable: 'false' },

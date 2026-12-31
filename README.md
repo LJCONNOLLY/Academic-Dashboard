@@ -12,4 +12,5 @@ Tests (all test data is invented):
 node --test tests/unit.test.mjs
 node tests/phase1.cjs
 node tests/phase2.cjs
+node tests/phase3.cjs
 ```

@@ -4,6 +4,7 @@ import { todayISO, hourNow, formatLong, formatDate } from './dates.js';
 import { visibleTabs, tabFor as tabOf } from './tabs.js';
 import { allDates, upcoming, overdue, todays, crunches, possibleCrunches, allNeeds, titleOf, monthName, tabOfKind } from './model.js';
 import { linkTo, tag, dayTag, priorities, togglePriority, taskCard, dueText } from './fields.js';
+import { calendarEvents, feedNotices } from './calendar.js';
 import { folder } from './folders.js';
 
 const NOT_WORK = new Set(['home', 'calendar', 'ideas']);
@@ -59,6 +60,7 @@ export function home(tab) {
   const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const late = overdue(today), next = upcoming(today).slice(0, 5), now = todays(today), missing = allNeeds();
   const dates = upcoming(today);
+  const events = calendarEvents().filter(e => e.from <= today && e.to >= today).sort((a, b) => a.sort.localeCompare(b.sort));
   return [
     panel(hello, `Today is ${formatLong(today)}.`,
       h('span', { class: 'date-tile', 'aria-hidden': 'true' }, h('span', { class: 'numeral' }, String(Number(today.slice(8)))))),
@@ -70,8 +72,11 @@ export function home(tab) {
           (item.nextStep || dueText(item)) && h('p', { class: 'small' }, item.nextStep ? `Next: ${item.nextStep}` : dueText(item))),
         h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Remove from priorities: ${titleOf(item)}`, onclick: () => togglePriority(file, item) }, icon('close'))))))
         : h('p', { class: 'empty' }, 'None chosen yet. Open any item and choose "Make top priority."')),
-      card('Today', now.length ? h('ul', { class: 'dots' }, now.map(d => h('li', {}, h('a', { class: 'title', href: linkTo(d.tab, d.item) }, titleOf(d.item)),
-        h('p', { class: 'small' }, [d.what, d.item.dueTime, d.item.location].filter(Boolean).join(', '))))) : h('p', { class: 'empty' }, 'Nothing dated today.'))),
+      card('Today', feedNotices().map(t => h('p', { class: 'notice small' }, icon('alert'), h('span', { class: 'grow' }, t))),
+        now.length || events.length ? h('ul', { class: 'dots' },
+          events.map(e => h('li', {}, h('strong', {}, e.title), h('p', { class: 'small' }, [e.time ? `${e.time} to ${e.until}` : 'All day', e.where].filter(Boolean).join(', ')))),
+          now.map(d => h('li', {}, h('a', { class: 'title', href: linkTo(d.tab, d.item) }, titleOf(d.item)),
+            h('p', { class: 'small' }, [d.what, d.item.dueTime, d.item.location].filter(Boolean).join(', '))))) : h('p', { class: 'empty' }, 'Nothing scheduled today.'))),
     h('div', { class: 'pair' },
       card('Next 5 deadlines', next.length ? h('ul', { class: 'date-list' }, next.map(dateRow)) : h('p', { class: 'empty' }, 'No dates coming up.')),
       crunchCard(today)),

@@ -7,6 +7,7 @@ import { itemPage } from './fields.js';
 import { home } from './home.js';
 import { articles } from './articles.js';
 import { conferences } from './conferences.js';
+import { calendar } from './calendar.js';
 import { opportunities } from './opportunities.js';
 import { todayISO } from './dates.js';
 import * as pages from './pages.js';
@@ -21,7 +22,7 @@ const EXTRA = [
   { id: 'trash', name: 'Trash', icon: 'trash' },
   { id: 'settings', name: 'Settings', icon: 'settings' },
 ];
-const BUILT = { home, articles, conferences, opportunities, trash: pages.trash, settings: pages.settings };
+const BUILT = { home, calendar, articles, conferences, opportunities, trash: pages.trash, settings: pages.settings };
 
 let nav, main, statusBox, banner, menuBtn, frame, shownPage, shownDay;
 
