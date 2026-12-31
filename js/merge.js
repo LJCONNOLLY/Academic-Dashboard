@@ -1,9 +1,9 @@
 // Three-way merge of item lists, matched by item ID.
-//   base   = the last version this device and GitHub agreed on
+//   base   = the last version this device and the database agreed on
 //   local  = what this device has now
-//   remote = what GitHub has now
-// Only one side changed: that change wins. Both changed the same item: GitHub's
-// version stays in the list and ours goes to "conflicts" for the person to choose.
+//   remote = what the database has now
+// Only one side changed: that change wins. Both changed the same item: the
+// saved version stays in the list and ours goes to "conflicts" for the person to choose.
 
 export function stable(v) {
   if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']';
@@ -38,10 +38,10 @@ export function mergeItems(base, local, remote) {
       else if (b && same(r, b)) items.push(l);
       else { items.push(r); conflicts.push({ itemId: id, mine: l }); }
     } else if (l) {
-      // Missing on GitHub. New here, or edited here since: keep it.
+      // Missing from the saved list. New here, or edited here since: keep it.
       if (!b || !same(l, b)) items.push(l);
     } else if (!b || !same(r, b)) {
-      // Missing here. New on GitHub, or edited there since: keep it.
+      // Missing here. New in the saved list, or edited there since: keep it.
       items.push(r);
     }
   }

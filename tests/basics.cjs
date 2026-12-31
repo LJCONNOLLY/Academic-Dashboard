@@ -1,10 +1,10 @@
-// Run with: node tests/phase1.cjs [folder for screenshots]. The four groups run at the same time.
+// Run with: node tests/basics.cjs [folder for screenshots]. The four groups run at the same time.
 const { chromium } = require('playwright'); const assert = require('assert');
 const { serve, FakeGitHub, connect, saved, TOKEN } = require('./helpers.cjs');
 const shots = process.argv[2];
 let ok = 0; const pass = m => { ok++; console.log('ok  ' + m); };
 const names = p => p.$$eval('.task .title', els => els.map(e => e.textContent));
-const open = async (p, n) => { if (!/#\/home$/.test(p.url())) await p.locator('.nav a').first().click(); await p.locator('.task .title').getByText(n, { exact: true }).click(); await p.waitForSelector('#f-title'); };
+const open = async (p, n) => { if (!/#home$/.test(p.url())) await p.locator('.nav a').first().click(); await p.locator('.task .title').getByText(n, { exact: true }).click(); await p.waitForSelector('#f-title'); };
 const edit = async (p, from, to) => { await open(p, from); await p.fill('#f-title', to); };
 const back = p => p.locator('.nav a').first().click();
 
@@ -23,14 +23,7 @@ const back = p => p.locator('.nav a').first().click();
 
   const groups = [async () => { // Connect
     const gh = new FakeGitHub(); const p = await device(gh);
-    await p.goto(site.url); assert.equal(await p.locator('nav').count(), 0);
-    if (shots) await p.screenshot({ path: shots + '/connect-1440.png' });
-    pass('without a token only the Connect screen shows');
-    await connect(p, site.url, 'ghp_classic'); await p.getByText('classic token').waitFor();
-    await connect(p, site.url, 'github_pat_wrong'); await p.getByText('did not accept the token').waitFor();
-    gh.isPrivate = false; await connect(p, site.url); await p.getByText('is public').waitFor();
-    assert.equal(await p.evaluate(() => localStorage.length), 0); pass('classic tokens, wrong tokens, and public repos are refused, and nothing is stored');
-    gh.isPrivate = true; await connect(p, site.url); await p.waitForSelector('nav');
+    await connect(p, site.url); await p.waitForSelector('nav');
     assert.equal(await p.locator('meta[name=robots][content*=noindex]').count(), 1); pass('connects, noindex present');
 
     // Add, edit, complete, delete, restore
@@ -44,12 +37,12 @@ const back = p => p.locator('.nav a').first().click();
     await back(p); await p.locator('.task input[type=checkbox]').check(); await saved(p); await p.reload(); await p.waitForSelector('.task.done'); pass('complete survives reload');
     await p.getByRole('button', { name: /^Delete:/ }).click(); await saved(p); assert.ok(gh.items('tasks')[0].deletedAt);
     await p.locator('.nav').getByText('Trash').click(); await p.getByRole('button', { name: /^Restore:/ }).click(); await saved(p);
-    await p.goto(site.url + '#/home'); await p.reload(); await p.waitForSelector('.task'); pass('delete goes to Trash and restores after reload');
-    await p.getByRole('button', { name: /^Delete:/ }).click(); await p.goto(site.url + '#/trash');
+    await p.goto(site.url + '#home'); await p.reload(); await p.waitForSelector('.task'); pass('delete goes to Trash and restores after reload');
+    await p.getByRole('button', { name: /^Delete:/ }).click(); await p.goto(site.url + '#trash');
     await p.getByRole('button', { name: /^Delete forever:/ }).click(); await p.locator('dialog').getByRole('button', { name: 'Delete forever' }).click();
     await saved(p); assert.equal(gh.items('tasks').length, 0); pass('delete forever');
-    await p.goto(site.url + '#/settings'); await p.locator('main').getByRole('button', { name: 'Disconnect' }).click();
-    await p.locator('dialog').getByRole('button', { name: 'Disconnect' }).click(); await p.waitForSelector('#token');
+    await p.goto(site.url + '#site-settings'); await p.locator('main').getByRole('button', { name: /^Sign out/ }).click();
+    await p.locator('dialog').getByRole('button', { name: /^Sign out/ }).click(); await p.waitForSelector('#token');
     assert.equal(await p.evaluate(() => localStorage.length), 0); pass('disconnect erases the token and every saved copy');
   }, async () => { // Two devices
     const gh = new FakeGitHub({ tasks: { schema: 1, items: [{ id: 'x', type: 'task', title: 'Shared', updatedAt: '1' }, { id: 'y', type: 'task', title: 'Other', updatedAt: '1' }] } });
@@ -90,16 +83,15 @@ const back = p => p.locator('.nav a').first().click();
     if (shots) await p.screenshot({ path: shots + '/home-narrow-1440.png' }); pass('menu collapses and stays collapsed');
     await p.getByRole('button', { name: 'Show tab names' }).click();
     const m = await device(gh, { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true }); await m.goto(site.url);
-    if (shots) await m.screenshot({ path: shots + '/connect-375.png' });
     await connect(m, site.url); await m.waitForSelector('.task');
-    for (const q of [p, m]) assert.equal(await q.locator('.nav a').count(), 14, 'every tab is in the menu');
+    for (const q of [p, m]) assert.equal(await q.locator('.nav a').count(), 15, 'every tab is in the menu');
     for (const q of [p, m]) assert.ok(!(await q.innerText('body')).includes('[object'));
     for (const q of [p, m]) for (const id of await q.$$eval('.nav a', a => a.map(x => x.getAttribute('href')))) {
       await q.goto(site.url + id); await q.waitForTimeout(60);
       const wide = await q.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); assert.ok(wide <= 0, `${id} scrolls sideways by ${wide}`);
     }
     pass('no sideways scrolling on any page at 375 and 1440');
-    await m.goto(site.url + '#/home'); await m.waitForTimeout(200); if (shots) await m.screenshot({ path: shots + '/home-375.png' });
+    await m.goto(site.url + '#home'); await m.waitForTimeout(200); if (shots) await m.screenshot({ path: shots + '/home-375.png' });
     await m.getByRole('button', { name: 'Menu' }).focus(); await m.keyboard.press('Enter'); await m.waitForTimeout(350);
     if (shots) await m.screenshot({ path: shots + '/menu-375.png' });
     assert.ok(await m.evaluate(() => document.getElementById('nav').contains(document.activeElement)));

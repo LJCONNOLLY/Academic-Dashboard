@@ -5,9 +5,10 @@ import { addDays, daysBetween, formatDate, formatLong, formatStamp, isDate, toda
 import { allDates, titleOf } from './model.js';
 import { allTabs } from './tabs.js';
 import { linkTo } from './fields.js';
+import { local } from './local.js';
 
-const FILTERS = 'acdash.calendarHidden';
-const hiddenSet = () => { try { return new Set(JSON.parse(localStorage.getItem(FILTERS)) || []); } catch { return new Set(); } };
+const FILTERS = 'calendarHidden';
+const hiddenSet = () => new Set(local.get(FILTERS) || []);
 
 // "2027-03-14T15:30" is already New York time, so it is read as plain text.
 export function clock(stamp) {
@@ -17,18 +18,18 @@ export function clock(stamp) {
 
 /* ---- Everything with a date, in one shape ---- */
 export function calendarEvents() {
-  const doc = store.calendar();
-  return (Array.isArray(doc?.events) ? doc.events : []).filter(e => isDate(String(e.start).slice(0, 10))).map(e => {
+  return [...store.feeds].flatMap(([key, f]) => (Array.isArray(f.events) ? f.events : []).map(e => ({ ...e, key, calendar: f.name })))
+    .filter(e => isDate(String(e.start).slice(0, 10))).map(e => {
     const from = e.start.slice(0, 10);
     let to = String(e.end || e.start).slice(0, 10);
     // An event that ends exactly at midnight belongs to the day before.
     if (!e.allDay && to > from && e.end.slice(11) === '00:00') to = addDays(to, -1);
-    return { id: e.id, from, to: isDate(to) && to >= from ? to : from, title: e.title, time: e.allDay ? '' : clock(e.start), until: e.allDay ? '' : clock(e.end), sort: e.allDay ? '' : e.start.slice(11),
-      where: e.location, look: 'event', group: 'mine', label: e.source === 'outlook' ? 'Outlook' : 'My calendar' };
+    return { id: `${e.key}-${e.id}`, from, to: isDate(to) && to >= from ? to : from, title: e.title, time: e.allDay ? '' : clock(e.start), until: e.allDay ? '' : clock(e.end), sort: e.allDay ? '' : e.start.slice(11),
+      where: e.location, look: 'event', group: `cal-${e.key}`, label: String(e.calendar) };
   });
 }
 function siteDates() {
-  return allDates().map(d => ({ id: `${d.item.id}-${d.what}`, from: d.date, to: d.end, title: titleOf(d.item), time: d.item.dueTime || '', sort: '~', where: d.item.location,
+  return allDates(true).map(d => ({ id: `${d.item.id}-${d.what}-${d.date}`, from: d.date, to: d.end, title: titleOf(d.item), time: d.item.dueTime || '', sort: '~', where: d.item.location,
     look: !d.committed ? 'optional' : d.kind === 'deadline' ? 'deadline' : 'date', what: d.what, group: d.tab?.id || 'home', label: d.tab?.name || 'Home', href: linkTo(d.tab, d.item) }));
 }
 const onDay = (list, day) => list.filter(e => e.from <= day && e.to >= day)
@@ -37,8 +38,7 @@ const onDay = (list, day) => list.filter(e => e.from <= day && e.to >= day)
 /* ---- Notices about the calendar feed ---- */
 const NAMES = { google: 'Google', outlook: 'Outlook' };
 export function feedNotices(now = Date.now()) {
-  const doc = store.calendar();
-  const sources = Object.entries(doc?.sources || {});
+  const doc = store.calendar(), sources = Object.entries(doc?.sources || {});
   if (!sources.length) return [];
   const list = sources.filter(([, s]) => !s.ok).map(([n, s]) =>
     `The last ${NAMES[n] || n} calendar update failed. ${s.error} ${s.updatedAt ? `Showing events from ${formatStamp(s.updatedAt)}.` : 'No events have loaded yet.'}`);
@@ -46,12 +46,11 @@ export function feedNotices(now = Date.now()) {
   return list;
 }
 function feedStatus() {
-  const doc = store.calendar(), c = store.connection;
+  const doc = store.calendar(), c = store.connection, set = Object.keys(doc?.sources || {}).length;
   const link = h('a', { href: `https://github.com/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}/actions/workflows/calendar.yml`, target: '_blank', rel: 'noopener noreferrer' }, 'Update now on GitHub');
-  const set = Object.keys(doc?.sources || {}).length;
   return h('div', { class: 'feed' },
     feedNotices().map(t => h('p', { class: 'notice' }, icon('alert'), h('span', { class: 'grow' }, t))),
-    h('p', { class: 'small' }, !set ? 'Your calendar is not connected yet. Deadlines from the site still show here. ' : doc.updatedAt ? `Calendar updated ${formatStamp(doc.updatedAt)}. ` : '', link));
+    h('p', { class: 'small' }, !set ? 'Your Google Calendar is not connected yet. Dates from the dashboard still show here.' : [doc.updatedAt ? `Calendar updated ${formatStamp(doc.updatedAt)}. ` : '', link]));
 }
 
 /* ---- Drawing ---- */
@@ -84,7 +83,7 @@ function monthView(list, today) {
     const max = mine.length > 3 ? 2 : 3;
     return h('td', { class: `day${day.slice(0, 7) !== month ? ' outside' : ''}${day === today ? ' today' : ''}${day === picked ? ' picked' : ''}` },
       h('button', { type: 'button', class: 'day-btn', 'data-keep': `day-${day}`, 'aria-pressed': String(day === picked), onclick: () => pick(day),
-        'aria-label': `${formatLong(day)}${day === today ? ', today' : ''}, ${mine.length ? `${mine.length} ${mine.length === 1 ? 'item' : 'items'}${deadlines ? `, ${deadlines} due` : ''}` : 'nothing scheduled'}` },
+        'aria-label': `${day === todayISO() ? `${Number(day.slice(8))} Today, ` : ''}${formatLong(day)}, ${mine.length ? `${mine.length} ${mine.length === 1 ? 'item' : 'items'}${deadlines ? `, ${deadlines} due` : ''}` : 'nothing scheduled'}` },
       h('span', { class: 'day-num' }, String(Number(day.slice(8)))), day === today && h('span', { class: 'today-word' }, 'Today'),
       mine.length > 0 && h('span', { class: 'day-count', 'aria-hidden': 'true' }, deadlines > 0 && icon('flag'), String(mine.length))),
       h('div', { class: 'chips' }, mine.slice(0, max).map(e => chip(e)), mine.length > max && h('button', { type: 'button', class: 'more', onclick: () => pick(day) }, `${mine.length - max} more`)));
@@ -114,8 +113,8 @@ export function calendar(tab) {
   const everything = [...calendarEvents(), ...siteDates()], hidden = hiddenSet();
   const list = everything.filter(e => !hidden.has(e.group) && !(e.look === 'optional' && hidden.has('optional')));
   const used = new Set(everything.map(e => e.group));
-  const choices = [['mine', 'My calendar'], ...allTabs().filter(t => used.has(t.id)).map(t => [t.id, t.name]), ['optional', 'Optional calls']];
-  const toggle = id => { hidden.has(id) ? hidden.delete(id) : hidden.add(id); localStorage.setItem(FILTERS, JSON.stringify([...hidden])); redraw(); };
+  const choices = [...[...store.feeds].filter(([k]) => used.has(`cal-${k}`)).map(([k, f]) => [`cal-${k}`, String(f.name)]), ...allTabs().filter(t => used.has(t.id)).map(t => [t.id, t.name]), ['optional', 'Optional calls']];
+  const toggle = id => { hidden.has(id) ? hidden.delete(id) : hidden.add(id); local.set(FILTERS, [...hidden]); redraw(); };
   const step = n => { cursor = mode === 'month' ? shiftMonth(cursor, n) : addDays(cursor, n * 7); picked = mode === 'month' && today.slice(0, 7) === cursor.slice(0, 7) ? today : cursor; redraw(); };
   const view = (v, label) => button(label, () => { if (mode !== v) { cursor = picked; mode = v; } redraw(); }, { 'aria-pressed': String(mode === v), 'data-keep': `view-${v}` });
   const from = sunday(cursor);

@@ -3,11 +3,14 @@
 // can be open at once and nothing typed is lost if the page closes.
 import { GitHub, ApiError } from './github.js';
 import { mergeItems, same } from './merge.js';
+import { local } from './local.js';
 
+// Used until the real files have been read. The real names come from the private repository.
+const USUAL = ['settings', 'tasks', 'dissertation', 'exams', 'publications', 'conferences', 'opportunities', 'jobs', 'ideas'];
 const P = 'acdash.';
 const K = { conn: P + 'connection', conflicts: P + 'conflicts', file: n => `${P}file.${n}` };
 const SAVE_DELAY = 2000;
-const POLL_EVERY = 60000;
+const POLL_EVERY = 20000;
 const READ_ONLY = new Set(['calendar']);
 
 const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -22,6 +25,7 @@ class Store extends EventTarget {
     this.running = null;
     this.failures = 0;
     this.generation = 0;
+    this.cache = new Map();
     addEventListener('storage', e => this.onOtherTab(e));
     addEventListener('online', () => this.gh && this.sync());
     addEventListener('offline', () => this.gh && this.setStatus('offline'));
@@ -46,7 +50,7 @@ class Store extends EventTarget {
     let info;
     try { info = await gh.repoInfo(); }
     catch (e) {
-      if (e.kind === 'missing') throw new ApiError(404, `The token works, but it cannot open ${owner}/${repo}. Check that the token was given access to that repository.`, 'missing');
+      if (e.kind === 'missing') throw new ApiError(404, `Your key works, but it cannot open ${repo}. Make a new key and choose both repositories.`, 'missing');
       throw e;
     }
     if (info.private !== true) throw new ApiError(0, 'That repository is public. For your privacy, the site only connects to a private one.', 'public');
@@ -67,9 +71,11 @@ class Store extends EventTarget {
   disconnect() {
     this.generation++;
     this.gh = null;
+    this.ok = false;
+    this.cache.clear();
     clearTimeout(this.timer);
     clearTimeout(this.retry);
-    for (const k of Object.keys(localStorage)) if (k.startsWith(P)) localStorage.removeItem(k);
+    for (const k of local.keys('')) local.remove(k);
     this.emit('connection');
   }
 
@@ -82,20 +88,46 @@ class Store extends EventTarget {
     if (this.gh && e.key.startsWith(P)) this.emit('change', { source: 'remote' });
   }
 
+  // False until the first answer from GitHub, so an empty page is never shown by mistake.
+  get loaded() { return this.ok === true || this.files().length > 0; }
+
   /* ---- reading ---- */
-  file(name) { return get(K.file(name)) || { sha: null, base: [], items: [], seen: [] }; }
+  // Reading the same file many times while drawing is common, so the last copy
+  // is kept. Treat it as read-only: change() works on its own copy.
+  file(name) {
+    if (this.work?.has(name)) return this.work.get(name);
+    const text = localStorage.getItem(K.file(name)), hit = this.cache.get(name);
+    if (hit && hit.text === text) return hit.f;
+    let f = null; try { f = JSON.parse(text); } catch { /* start again from GitHub */ }
+    f ||= { sha: null, base: [], items: [], seen: [] };
+    this.cache.set(name, { text, f });
+    return f;
+  }
   files() {
     return Object.keys(localStorage).filter(k => k.startsWith(K.file(''))).map(k => k.slice(K.file('').length)).sort();
   }
+  // Every file that can be exported or imported, including ones named by a tab.
+  names() { return [...new Set([...this.editableFiles(), ...USUAL, ...this.raw('settings').map(i => i.file).filter(Boolean)])]; }
   editableFiles() { return this.files().filter(n => !READ_ONLY.has(n)); }
-  items(name) { return this.file(name).items.filter(i => !i.deletedAt); }
-  find(name, id) { return this.file(name).items.find(i => i.id === id); }
+  raw(name) { return this.file(name).items || []; }
+  items(name) { return this.raw(name).filter(i => !i.deletedAt); }
+  find(name, id) { return this.raw(name).find(i => i.id === id); }
   all() { return this.editableFiles().flatMap(f => this.items(f).map(item => ({ file: f, item }))); }
   trash() {
     return this.editableFiles().flatMap(f => this.file(f).items.filter(i => i.deletedAt).map(item => ({ file: f, item })))
       .sort((a, b) => b.item.deletedAt.localeCompare(a.item.deletedAt));
   }
   calendar() { return get(K.file('calendar'))?.doc || null; }
+  // Calendar events, grouped by where they came from.
+  get feeds() {
+    const doc = this.calendar(), names = { google: 'Google Calendar', outlook: 'Outlook' }, map = new Map();
+    for (const e of Array.isArray(doc?.events) ? doc.events : []) {
+      const key = names[e.source] ? e.source : 'google';
+      if (!map.has(key)) map.set(key, { name: names[key], events: [] });
+      map.get(key).events.push(e);
+    }
+    return map;
+  }
   get conflicts() { return get(K.conflicts) || []; }
   dirtyFiles() { return this.editableFiles().filter(n => { const f = this.file(n); return !same(f.base, f.items); }); }
 
@@ -105,10 +137,39 @@ class Store extends EventTarget {
     catch { this.setStatus('error', 'This browser has run out of storage space, so the last change was not kept.'); throw new Error('storage full'); }
   }
 
+  // Many changes at once: each file is written once and the page drawn once.
+  batch(run) {
+    if (this.work) return run();
+    this.work = new Map();
+    let out;
+    try { out = run(); } finally {
+      const done = this.work; this.work = null;
+      for (const [name, f] of done) this.write(K.file(name), f);
+    }
+    this.touched();
+    return out;
+  }
+  addMany(name, items) { return this.batch(() => items.map(i => this.add(name, i))); }
+  // Replaces an item whole, adds it, or (null) removes it.
+  put(name, id, item) {
+    this.change(name, (items, f) => {
+      const at = items.findIndex(x => x.id === id);
+      if (!item) f.items = items.filter(x => x.id !== id); else if (at >= 0) items[at] = item; else items.push(item);
+    });
+  }
+
   change(name, fn, quiet) {
-    const f = this.file(name);
+    if (this.work) {
+      if (!this.work.has(name)) this.work.set(name, structuredClone(this.file(name)));
+      const f = this.work.get(name); fn(f.items, f);
+      return;
+    }
+    const f = structuredClone(this.file(name));
     fn(f.items, f);
     this.write(K.file(name), f);
+    this.touched(quiet);
+  }
+  touched(quiet) {
     this.setStatus(navigator.onLine ? 'saving' : 'offline');
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.sync(), SAVE_DELAY);
@@ -117,7 +178,7 @@ class Store extends EventTarget {
 
   add(name, item) {
     const now = new Date().toISOString();
-    const full = { id: uuid(), createdAt: now, ...item, updatedAt: now };
+    const full = JSON.parse(JSON.stringify({ id: uuid(), createdAt: now, ...item, updatedAt: now }));
     this.change(name, items => items.push(full));
     return full;
   }
@@ -170,10 +231,10 @@ class Store extends EventTarget {
     clearTimeout(this.timer);
     const once = () => (navigator.locks ? navigator.locks.request(P + 'sync', () => this.syncOnce()) : this.syncOnce());
     this.running = (async () => {
-      do { this.again = false; this.ok = false; await once(); } while (this.again && this.gh && this.ok);
+      do { this.again = false; this.fine = false; await once(); } while (this.again && this.gh && this.fine);
     })().finally(() => {
       this.running = null;
-      if (this.gh && this.ok && this.dirtyFiles().length) {
+      if (this.gh && this.fine && this.dirtyFiles().length) {
         clearTimeout(this.timer);
         this.timer = setTimeout(() => this.sync(), SAVE_DELAY);
       }
@@ -204,7 +265,7 @@ class Store extends EventTarget {
         if (!live()) return;
       }
       this.failures = 0;
-      this.ok = true;
+      this.ok = true; this.fine = true;
       this.setStatus(this.dirtyFiles().length ? 'saving' : 'saved');
     } catch (e) {
       if (!live()) return;

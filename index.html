@@ -2,25 +2,23 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<!-- Only this site's own files may load, and data may only go to GitHub's API. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#BFDDF0">
-<title>This dashboard has moved</title>
+<title>Dashboard 2027</title>
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/app.css">
-<link rel="stylesheet" href="css/moved.css">
-<script type="module" src="js/moved.js"></script>
+<script type="module" src="js/app.js"></script>
 </head>
 <body>
-<main class="moved">
-<section class="card">
-<h1>This dashboard has moved</h1>
-<p>It now lives in Claude. You do not need an access token or a password here.</p>
-<p>Open Claude, sign in, and find the page named <strong>Dashboard 2027</strong>. Then update your bookmark.</p>
-</section>
-</main>
+<div id="app"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<noscript>This dashboard needs JavaScript turned on.</noscript>
 </body>
 </html>

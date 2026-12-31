@@ -12,9 +12,8 @@ export function conferences(tab) {
   const confs = all.filter(i => i.type === 'conference').sort((a, b) => (a.start || '9999').localeCompare(b.start || '9999'));
   const past = c => c.done || (isDate(c.end || c.start) && (c.end || c.start) < today);
   const row = c => {
-    const checks = c.checks || [], left = checks.filter(x => !x.done).length;
     return itemRow(file, c, {
-      meta: [when(c), c.location, c.nextStep && `Next: ${c.nextStep}`, checks.length > 0 && `Checklists: ${checks.length - left} of ${checks.length} done`],
+      meta: [when(c), c.location, c.nextStep && `Next: ${c.nextStep}`],
       tags: [c.status && tag(`Proposal: ${c.status.toLowerCase()}`), !past(c) && isDate(c.start) && c.start >= today && tag(dayText(c.start, today))],
     });
   };

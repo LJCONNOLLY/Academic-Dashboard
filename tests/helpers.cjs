@@ -22,14 +22,23 @@ class FakeGitHub {
   constructor(files = {}) { this.files = {}; this.isPrivate = true; this.writes = 0; this.fail = null; for (const [n, d] of Object.entries(files)) this.put(n, d); }
   put(n, d) { const t = JSON.stringify(d); this.files[n] = { t, sha: crypto.createHash('sha1').update(t).digest('hex') }; return this.files[n].sha; }
   items(n) { return JSON.parse(this.files[n]?.t || '{"items":[]}').items; }
+  get docs() { return { set: (k, d) => { const n = k.split('/')[0]; this.put(n, d); } }; }
   async attach(ctx) {
+    ctx.on('page', p => p.on('download', async d => { this.exported = { filename: d.suggestedFilename(), data: fs.readFileSync(await d.path(), 'utf8') }; }));
     await ctx.route('https://api.github.com/**', route => {
-      const q = route.request(), p = new URL(q.url()).pathname.replace('/repos/tester/sample-data', '');
+      const q = route.request(), p = new URL(q.url()).pathname.replace(/^\/repos\/tester\/(sample-data|dashboard-2027-data)/, ''), onSite = p.startsWith('/repos/tester/site');
       const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' };
       const send = (status, body) => route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
       if (q.method() === 'OPTIONS') return send(204, {});
       if (this.fail) return send(this.fail, { message: 'forced' });
       if (q.headers().authorization !== 'Bearer ' + exports.TOKEN) return send(401, { message: 'Bad credentials' });
+      if (onSite) {
+        if (this.noSite) return send(this.noSite, { message: 'no access' });
+        if (q.method() === 'POST') return send(201, { sha: 'x' });
+        if (q.method() === 'GET') return this.login ? send(200, { sha: this.login.sha }) : send(404, {});
+        const b = q.postDataJSON(); if (b.sha !== this.login?.sha) return send(409, {});
+        this.login = { sha: 'l' + Date.now(), text: Buffer.from(b.content, 'base64').toString() }; return send(200, { content: { sha: this.login.sha } });
+      }
       if (p === '') return send(200, { private: this.isPrivate });
       if (p === '/git/blobs' && q.method() === 'POST') return this.readOnly ? send(403, { message: 'Resource not accessible by personal access token' }) : send(201, { sha: 'x' });
       if (p === '/contents/data') return Object.keys(this.files).length ? send(200, Object.entries(this.files).map(([n, f]) => ({ type: 'file', name: n + '.json', sha: f.sha }))) : send(404, {});
@@ -46,10 +55,11 @@ class FakeGitHub {
 }
 exports.FakeGitHub = FakeGitHub;
 
-exports.connect = async (page, url, token = exports.TOKEN) => {
+// Most tests start already signed in. Signing in itself is tested in login.cjs.
+exports.connect = async (page, url) => {
   await page.goto(url);
-  await page.fill('#token', token); await page.fill('#owner', 'tester'); await page.fill('#repo', 'sample-data');
-  await page.click('button[type=submit]');
+  await page.evaluate(token => localStorage.setItem('acdash.connection', JSON.stringify({ token, owner: 'tester', repo: 'sample-data' })), exports.TOKEN);
+  await page.reload(); await page.waitForSelector('nav', { state: 'attached' });
 };
 exports.saved = page => page.waitForFunction(() => document.querySelector('.status')?.textContent === 'Saved' &&
   Object.keys(localStorage).filter(k => k.startsWith('acdash.file.')).every(k => { const f = JSON.parse(localStorage[k]); return !f.items || JSON.stringify(f.items) === JSON.stringify(f.base); }), null, { timeout: 20000 });

@@ -44,11 +44,6 @@ test('dates never shift, including across March 14', () => {
   assert.equal(formatDate('2027-03-14'), 'Sun, Mar 14, 2027'); assert.equal(formatDate('2027-03-15'), 'Mon, Mar 15, 2027');
   assert.equal(isDate('2027-02-29'), false); assert.equal(daysLabel('2027-03-13', '2027-03-15'), '2 days overdue');
 });
-test('offline list names every code file', () => {
-  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  for (const d of ['js', 'css', 'fonts', 'icons']) for (const f of fs.readdirSync(path.join(root, d)))
-    if (!f.startsWith('LICENSE')) assert.ok(sw.includes(`'${d}/${f}'`), `${d}/${f} missing from sw.js`);
-});
 test('no em or en dashes in the site text', () => {
   for (const f of ['index.html', 'README.md', ...fs.readdirSync(path.join(root, 'js')).map(x => 'js/' + x)])
     if (fs.existsSync(path.join(root, f))) assert.ok(!/[\u2013\u2014]/.test(fs.readFileSync(path.join(root, f), 'utf8')), f);

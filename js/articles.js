@@ -2,7 +2,7 @@ import { store } from './store.js';
 import { h, icon, button, card, panel, toast } from './ui.js';
 import { isDate } from './dates.js';
 import { STAGES, titleOf, fileOfKind } from './model.js';
-import { linkTo, tag, dayTag, needTags, dueText, byDue, addBox, taskCard } from './fields.js';
+import { linkTo, tag, dayTag, needTags, dueText, byDue, addBox, taskCard, bar } from './fields.js';
 
 const num = n => Number(n).toLocaleString('en-US');
 export function goalText(a) {
@@ -32,7 +32,7 @@ function articleCard(tab, a) {
   h('a', { class: 'title', href: linkTo(tab, a), draggable: 'false', 'data-keep': `a-${a.id}` }, titleOf(a)),
   a.venue && h('p', { class: 'small' }, a.venue),
   a.status && h('p', { class: 'small' }, a.status),
-  h('p', { class: 'small' }, `Goal: ${goalText(a)}`), h('p', { class: 'small' }, nowText(a)), progress(a),
+  h('p', { class: 'small' }, `Goal: ${goalText(a)}`), h('p', { class: 'small' }, nowText(a)), progress(a), bar(a, { small: true }),
   dueText(a) && h('p', { class: 'small' }, dueText(a)),
   a.nextStep && h('p', { class: 'small' }, h('strong', {}, 'Next: '), a.nextStep),
   h('div', { class: 'tags' }, isDate(a.due) && !a.done && a.stage !== 'Published' && dayTag(a.due), a.done && tag('Deadline met', { name: 'check' }), needTags(a)),
@@ -61,7 +61,7 @@ export function articles(tab) {
   }));
   const rows = () => card(null, h('ul', { class: 'tasks' }, list.map(a => h('li', { class: a.done ? 'task done' : 'task' },
     h('div', { class: 'grow' }, h('a', { class: 'title', href: linkTo(tab, a) }, titleOf(a)),
-      h('p', { class: 'small' }, dueText(a) || 'No deadline yet'), a.nextStep && h('p', { class: 'small' }, `Next: ${a.nextStep}`),
+      h('p', { class: 'small' }, dueText(a) || 'No deadline yet'), a.nextStep && h('p', { class: 'small' }, `Next: ${a.nextStep}`), bar(a, { small: true }),
       h('div', { class: 'tags' }, tag(a.stage || 'Idea'), isDate(a.due) && !a.done && a.stage !== 'Published' && dayTag(a.due), needTags(a)))))));
 
   return [

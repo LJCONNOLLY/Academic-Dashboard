@@ -1,4 +1,4 @@
-// Run with: node tests/phase3.cjs [folder for screenshots]. All data is invented. The clock is set to March 10, 2027.
+// Run with: node tests/calendar.cjs [folder for screenshots]. All data is invented. The clock is set to March 10, 2027.
 const { chromium } = require('playwright'); const assert = require('assert');
 const { serve, FakeGitHub, connect, saved } = require('./helpers.cjs');
 const shots = process.argv[2]; let ok = 0; const pass = m => { ok++; console.log('ok  ' + m); };
@@ -15,9 +15,9 @@ const files = cal => ({ calendar: cal, publications: { items: [{ ...b1, id: 'a1'
   const device = async (gh, width = 1440, tz = 'America/New_York') => {
     const c = await b.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block', timezoneId: tz }); c.setDefaultTimeout(8000); await gh.attach(c);
     const p = await c.newPage(); await p.clock.install({ time: new Date(NOW) }); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (/Content Security|Refused/.test(m.text())) errors.push(m.text()); });
-    await connect(p, site.url); await p.waitForSelector('nav', { state: 'attached' }); await saved(p); return p;
+    await connect(p, site.url); await saved(p); return p;
   };
-  const cal = async p => { await p.goto(site.url + '#/calendar'); await p.waitForSelector('.cal-bar'); };
+  const cal = async p => { await p.goto(site.url + '#calendar'); await p.waitForSelector('.cal-bar'); };
   const inDay = (p, d) => p.locator('td', { has: p.locator(`[data-keep="day-${d}"]`) });
   const wide = p => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
@@ -36,8 +36,8 @@ const files = cal => ({ calendar: cal, publications: { items: [{ ...b1, id: 'a1'
       assert.equal(await inDay(p, '2027-03-19').locator('.chip-optional').count(), 1); assert.equal(await inDay(p, '2027-03-14').locator('.chip-deadline').count(), 1); pass('committed looks solid, optional looks outlined');
       assert.ok((await inDay(p, '2027-03-18').innerText()).includes('2 more')); await inDay(p, '2027-03-18').getByText('2 more').click(); assert.equal(await p.locator('.picked-day .chip').count(), 4); pass('busy days open a full list');
       if (shots) await p.screenshot({ path: shots + '/cal-month-1440.png', fullPage: true });
-      await p.getByText('Filters').click(); await p.getByLabel('My calendar').uncheck(); assert.equal(await p.locator('td .chip-event').count(), 0); await p.getByLabel('Optional calls').uncheck(); assert.equal(await p.locator('td .chip-optional').count(), 0);
-      await p.reload(); await p.waitForSelector('.cal-bar'); assert.equal(await p.locator('td .chip-event').count(), 0); await p.getByText('Filters').click(); await p.getByLabel('My calendar').check(); await p.getByLabel('Optional calls').check(); pass('filters work and are remembered');
+      await p.getByText('Filters').click(); await p.getByLabel('Google Calendar').uncheck(); assert.equal(await p.locator('td .chip-event').count(), 0); await p.getByLabel('Optional calls').uncheck(); assert.equal(await p.locator('td .chip-optional').count(), 0);
+      await p.reload(); await p.waitForSelector('.cal-bar'); assert.equal(await p.locator('td .chip-event').count(), 0); await p.getByText('Filters').click(); await p.getByLabel('Google Calendar').check(); await p.getByLabel('Optional calls').check(); pass('filters work and are remembered');
       await p.getByRole('button', { name: 'Week' }).click(); assert.ok((await p.locator('.cal-bar h2').innerText()).startsWith('Mar 7')); if (shots) await p.screenshot({ path: shots + '/cal-week-1440.png', fullPage: true });
       await p.getByRole('button', { name: 'Next week' }).click(); assert.equal(await p.locator('.cal-bar h2').innerText(), 'Mar 14 to Mar 20, 2027'); pass('week view and moving between weeks');
       await p.getByRole('button', { name: 'Month', exact: true }).click(); for (let i = 0; i < 10; i++) await p.getByRole('button', { name: 'Next month' }).press('Enter'); assert.equal(await p.locator('.cal-bar h2').innerText(), 'January 2028'); pass('month buttons work by keyboard');

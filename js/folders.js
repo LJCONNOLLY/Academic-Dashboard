@@ -31,6 +31,7 @@ const PRINTS = {
     path('M18 17c8-3 13 4 22 1c-7 6-15 4-22-1zM52 36c8-4 13 3 20 0c-6 6-13 5-20 0zM6 56c7-3 12 3 19 1c-6 5-13 4-19-1z', C.terra)]],
   cow: [96, 80, () => [rect(0, 0, 96, 80, C.white), path('M10 14c8-10 24-9 28 0s-2 12-9 13-6 10-14 8S2 24 10 14z', C.blue), path('M58 6c9-5 24-2 25 8s-9 9-13 15-14 5-17-2-4-16 5-21z', C.terra), path('M36 48c9-6 20 0 22 8s-5 18-15 16-19-4-18-12 4-8 11-12z', C.terra), path('M76 46c7-3 14 3 13 10s-8 13-14 9-6-16 1-19z', C.blue), path('M8 58c5-4 11 0 10 6s-8 9-12 4-2-7 2-10z', C.blue), path('M46 32c3-3 8-1 8 3s-6 5-8 3-2-4 0-6z', C.blue)]],
 };
+export const PRINT_LABELS = { polka: 'Polka dots', gingham: 'Gingham', stripes: 'Stripes', floral: 'Floral', lace: 'Lace', knit: 'Knit', leopard: 'Leopard', zebra: 'Zebra', cow: 'Cow' };
 export const PRINT_NAMES = Object.keys(PRINTS);
 const BY_KIND = { teaching: 'polka', course: 'gingham', dissertation: 'floral', exams: 'knit', articles: 'leopard', conferences: 'stripes', opportunities: 'lace', center: 'zebra', jobs: 'cow' };
 

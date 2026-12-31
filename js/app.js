@@ -9,36 +9,59 @@ import { articles } from './articles.js';
 import { conferences } from './conferences.js';
 import { calendar } from './calendar.js';
 import { opportunities } from './opportunities.js';
+import { teaching, repeatPage } from './teaching.js';
+import { course, projectPage } from './course.js';
+import { dissertation } from './dissertation.js';
+import { exams, practicePage } from './exams.js';
 import { todayISO } from './dates.js';
 import * as pages from './pages.js';
+import { center, jobs, ideas, ideaPage, custom } from './more.js';
+import { settings } from './settings.js';
+import { search } from './search.js';
+import { guide } from './guide.js';
+import { local } from './local.js';
 import { connectScreen } from './connect.js';
 
 const app = document.getElementById('app');
-const NARROW = 'acdash.navNarrow';
+const NARROW = 'navNarrow';
 const phone = matchMedia('(max-width: 899px)');
 const STATUS = {
   saving: ['sync', 'Saving'], saved: ['check', 'Saved'], offline: ['cloud', 'Offline'], error: ['alert', 'Error'],
 };
 const EXTRA = [
+  { id: 'guide', name: 'Guide', icon: 'question' },
   { id: 'trash', name: 'Trash', icon: 'trash' },
-  { id: 'settings', name: 'Settings', icon: 'settings' },
+  { id: 'site-settings', name: 'Settings', icon: 'settings' },
 ];
-const BUILT = { home, calendar, articles, conferences, opportunities, trash: pages.trash, settings: pages.settings };
+const OTHER = [...EXTRA, { id: 'search', name: 'Search' }];
+// Extra cards on the pages of some kinds of items.
+const EXTRAS = { repeat: repeatPage, project: projectPage, practice: practicePage, idea: ideaPage };
+const BUILT = { home, calendar, teaching, course, dissertation, exams, articles, conferences, opportunities, center, jobs, ideas, custom, guide, trash: pages.trash, 'site-settings': settings, search: () => search(query) };
 
 let nav, main, statusBox, banner, menuBtn, frame, shownPage, shownDay;
 
-const parts = () => location.hash.replace(/^#\/?/, '').split('/').map(p => { try { return decodeURIComponent(p); } catch { return ''; } });
+// Addresses look like #articles or #articles--item-id.
+const parts = () => location.hash.slice(1).split('--');
 const route = () => {
   const id = parts()[0];
-  if (EXTRA.some(t => t.id === id) || allTabs().some(t => t.id === id)) return id;
-  return visibleTabs()[0]?.id || 'settings';
+  if (OTHER.some(t => t.id === id) || allTabs().some(t => t.id === id)) return id;
+  return visibleTabs()[0]?.id || 'site-settings';
 };
+
+/* ---- Search box, at the top of every page ---- */
+let query = '', searchBox;
+function drawSearch() {
+  const go = () => { query = searchBox.value; if (route() !== 'search') { if (query.trim()) location.hash = 'search'; } else drawPage(); };
+  searchBox = h('input', { type: 'search', id: 'search-box', autocomplete: 'off', maxlength: 200, placeholder: 'Search all tabs', 'aria-label': 'Search all tabs', value: query, oninput: go });
+  // Enter moves to the first result.
+  return h('form', { class: 'search', role: 'search', onsubmit: e => { e.preventDefault(); go(); setTimeout(() => main.querySelector('.tasks a')?.focus(), 50); } }, icon('search'), searchBox);
+}
 
 /* ---- Left menu ---- */
 function navLink(tab, count, current) {
   const words = count ? `${count} ${count === 1 ? 'deadline' : 'deadlines'} in the next 14 days` : '';
   return h('li', {}, h('a', {
-    href: `#/${encodeURIComponent(tab.id)}`, 'aria-current': tab.id === current ? 'page' : null,
+    href: `#${tab.id}`, 'aria-current': tab.id === current ? 'page' : null,
     'data-keep': `nav-${tab.id}`, title: words ? `${tab.name}: ${words}` : tab.name,
     onclick: () => closeMenu(false),
   }, icon(tab.icon), h('span', { class: 'nav-name' }, tab.name),
@@ -63,7 +86,7 @@ function drawNav() {
         'aria-label': narrow ? 'Show tab names' : 'Collapse menu to icons',
         onclick: () => {
           frame.classList.toggle('narrow');
-          localStorage.setItem(NARROW, frame.classList.contains('narrow') ? '1' : '');
+          local.set(NARROW, frame.classList.contains('narrow'));
           drawNav();
         },
       }, icon('collapse'))),
@@ -123,13 +146,13 @@ function drawPage() {
   shownPage = key; shownDay = todayISO();
   const draw = () => {
     const found = itemId && findAnywhere(itemId);
-    main.replaceChildren(...(found ? itemPage(tab, found.file, found.item) : itemId ? pages.gone(tab) : page ? page(tab) : pages.comingSoon(tab)));
+    main.replaceChildren(...(found ? itemPage(tab, found.file, found.item, { extra: EXTRAS[found.item.type]?.(found.file, found.item) || [] }) : itemId ? pages.gone(tab) : (page || custom)(tab)));
   };
   if (moved) {
     draw();
     scrollTo(0, 0);
   } else keepFocus(main, draw);
-  document.title = `${(tab || EXTRA.find(t => t.id === id)).name} | Dashboard 2027`;
+  document.title = `${(tab || OTHER.find(t => t.id === id)).name} | Dashboard 2027`;
 }
 
 function drawStatus() {
@@ -148,7 +171,7 @@ function drawBanner(state, detail) {
   bannerKey = key;
   const rows = [];
   if (state === 'error') rows.push(h('div', { class: 'notice' }, icon('alert'), h('p', { class: 'grow' }, detail), button('Try again', () => store.sync())));
-  if (state === 'offline') rows.push(h('div', { class: 'notice calm' }, icon('cloud'), h('p', { class: 'grow' }, 'You are offline. Changes are kept on this device and will sync when you reconnect.')));
+  if (state === 'offline') rows.push(h('div', { class: 'notice calm' }, icon('cloud'), h('p', { class: 'grow' }, 'You are offline. Changes are kept in this browser and will save when you reconnect.')));
   for (const c of conflicts) {
     const name = store.find(c.file, c.itemId)?.title || c.mine.title || 'An item';
     rows.push(h('div', { class: 'notice' }, icon('alert'), h('p', { class: 'grow' }, `"${name}" was edited in two places.`),
@@ -158,30 +181,37 @@ function drawBanner(state, detail) {
 }
 
 /* ---- Start ---- */
+// Never shows an empty dashboard while the data is still on its way.
+let isWaiting = false;
+function waiting() {
+  frame = null; isWaiting = true;
+  const { state, detail } = store.status;
+  const text = state === 'offline' ? 'You are offline. Your dashboard will load when you reconnect.' : state === 'error' ? `${detail} This page will keep trying.` : 'Loading your dashboard';
+  if (app.textContent.endsWith(text)) return;
+  app.replaceChildren(h('main', { class: 'connect' }, h('section', { class: 'card', role: 'status' }, h('h1', {}, 'Dashboard 2027'), h('p', {}, text), state === 'error' && button('Sign in again', () => store.disconnect()))));
+}
 function drawFrame() {
   shownPage = null; bannerKey = '';
-  if (!store.connection) {
-    document.title = 'Dashboard 2027';
-    app.replaceChildren(connectScreen());
-    return;
-  }
+  isWaiting = false;
+  if (!store.connection) { frame = null; document.title = 'Dashboard 2027'; app.replaceChildren(connectScreen()); return; }
+  if (!store.loaded) { waiting(); return; }
   nav = h('nav', { class: 'nav', id: 'nav', 'aria-label': 'Tabs' });
   main = h('main', { id: 'main', tabindex: '-1' });
   statusBox = h('div', { role: 'status' });
   banner = h('div', { class: 'banners' });
   menuBtn = h('button', { type: 'button', class: 'btn btn-plain only-phone', 'aria-controls': 'nav', onclick: openMenu }, icon('menu'), 'Menu');
-  frame = h('div', { class: localStorage.getItem(NARROW) ? 'frame narrow' : 'frame' },
+  frame = h('div', { class: local.get(NARROW) ? 'frame narrow' : 'frame' },
     h('a', { class: 'skip', href: '#main', onclick: e => { e.preventDefault(); main.focus(); } }, 'Skip to content'),
     nav, h('div', { class: 'scrim', onclick: () => closeMenu() }),
-    h('div', { class: 'page' }, h('div', { class: 'topbar' }, menuBtn, statusBox), banner, main));
+    h('div', { class: 'page' }, h('div', { class: 'topbar' }, menuBtn, drawSearch(), statusBox), banner, main));
   app.replaceChildren(frame);
   drawNav(); drawPage(); drawStatus(); syncInert();
 }
 
 store.addEventListener('connection', drawFrame);
-store.addEventListener('status', () => frame?.isConnected && drawStatus());
+store.addEventListener('status', () => { if (frame?.isConnected) drawStatus(); else if (isWaiting) drawFrame(); });
 store.addEventListener('change', e => {
-  if (!frame?.isConnected || !store.connection) return;
+  if (!frame?.isConnected) return;
   drawNav();
   drawStatus();
   const { source } = e.detail;
@@ -196,13 +226,14 @@ setInterval(() => { if (pendingDraw && frame?.isConnected && !busy()) drawPage()
 addEventListener('hashchange', () => {
   if (!frame?.isConnected) return;
   drawNav(); drawPage();
-  main.querySelector('h1')?.focus({ preventScroll: true });
+  if (document.activeElement !== searchBox) main.querySelector('h1')?.focus({ preventScroll: true });
 });
 addEventListener('keydown', e => { if (e.key === 'Escape' && frame?.isConnected) closeMenu(); });
 phone.addEventListener('change', () => { if (frame?.isConnected) { frame.classList.remove('open'); syncInert(); } });
 // Move to the new day after midnight without a reload.
 setInterval(() => { if (frame?.isConnected && shownDay !== todayISO() && !busy()) { drawNav(); drawPage(); } }, 30000);
 
+drawFrame();
 store.resume();
 drawFrame();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

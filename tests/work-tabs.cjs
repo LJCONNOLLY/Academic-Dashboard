@@ -22,7 +22,7 @@ const sample = () => new FakeGitHub({
     p.on('console', m => { if (/Content Security|Refused/.test(m.text())) errors.push(m.text()); });
     await connect(p, site.url); await p.waitForSelector('nav', { state: 'attached' }); await saved(p); return p;
   };
-  const go = async (p, h) => { await p.goto(site.url + '#/' + h); await p.waitForTimeout(150); };
+  const go = async (p, h) => { await p.goto(site.url + '#' + h); await p.waitForTimeout(150); };
 
   // Add, edit, complete, delete, restore on one tab
   const cycle = async (tab, label, file) => {
@@ -52,29 +52,29 @@ const sample = () => new FakeGitHub({
     },
     async () => { const gh = sample(), p = await device(gh); await go(p, 'articles');
       await p.locator('.board-card').filter({ hasText: 'Teapots' }).dragTo(p.locator('.column[aria-label=Submitted]')); await saved(p);
-      assert.equal(gh.items('publications')[0].stage, 'Submitted'); pass('drag moves a card');
-      const m = p.getByLabel('Move Teapots of the sea to'); await m.focus(); await m.selectOption('Accepted'); await saved(p); assert.equal(gh.items('publications')[0].stage, 'Accepted'); pass('menu moves a card');
+      assert.equal(gh.items('publications').find(i => i.id === 'a1').stage, 'Submitted'); pass('drag moves a card');
+      const m = p.getByLabel('Move Teapots of the sea to'); await m.focus(); await m.selectOption('Accepted'); await saved(p); assert.equal(gh.items('publications').find(i => i.id === 'a1').stage, 'Accepted'); pass('menu moves a card');
       await p.getByRole('button', { name: 'List by deadline' }).click(); assert.ok((await p.locator('.task .title').first().innerText()).startsWith('Teapots')); pass('list view sorts by deadline');
       await p.getByRole('link', { name: /Teapots/ }).click(); await p.getByRole('button', { name: 'Add source' }).click(); await p.keyboard.type('Spouts, a history'); await p.getByRole('button', { name: 'Add link' }).click(); await p.keyboard.type('Draft one');
-      await p.fill('#f-feedback', 'Reviewer 2 wants more tea'); await saved(p); const a = gh.items('publications')[0];
+      await p.fill('#f-feedback', 'Reviewer 2 wants more tea'); await saved(p); const a = gh.items('publications').find(i => i.id === 'a1');
       assert.equal(a.sources[0].text, 'Spouts, a history'); assert.equal(a.drafts[0].text, 'Draft one'); pass('article page keeps sources, draft links, and feedback');
     },
     async () => { const gh = sample(), p = await device(gh); await go(p, 'opportunities');
       assert.ok(await p.getByText('Archive (1)').count()); pass('past calls are archived');
       assert.equal(await p.locator('.task').filter({ hasText: 'spoon' }).getByText('Optional').count(), 1);
       await p.getByLabel('Decision for Call for spoon essays').selectOption('yes'); await p.getByRole('button', { name: 'Add to Articles' }).click(); await saved(p);
-      const made = gh.items('publications').find(i => i.fromCall === 'o1'); assert.equal(made.due, day(26)); assert.ok(made.notes.includes('200 words')); assert.equal(gh.items('opportunities')[0].movedTo, made.id); pass('Yes creates an article card');
+      const made = gh.items('publications').find(i => i.fromCall === 'o1'); assert.equal(made.due, day(26)); assert.ok(made.notes.includes('200 words')); assert.equal(gh.items('opportunities').find(i => i.id === 'o1').movedTo, made.id); pass('Yes creates an article card');
       await go(p, 'home'); const t = await p.locator('main').innerText(); assert.ok(t.includes('3 committed deadlines close together')); assert.ok(t.includes('Overdue (1)')); assert.ok(!t.includes('Old call'));
       pass('Home: crunch check counts the new card once, overdue shown, old optional calls are not overdue');
-      await go(p, 'articles/a1'); await p.getByRole('button', { name: 'Make top priority' }).click(); await go(p, 'home'); assert.ok((await p.locator('.card').filter({ hasText: 'Top 3' }).innerText()).includes('Teapots')); pass('top priorities');
-      assert.equal(await p.locator('.folder').count(), 9); await p.locator('.folder').nth(4).focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(100); assert.ok(p.url().endsWith('#/articles')); pass('nine folders open their tabs, by keyboard too');
+      await go(p, 'articles--a1'); await p.getByRole('button', { name: 'Make top priority' }).click(); await go(p, 'home'); assert.ok((await p.locator('.card').filter({ hasText: 'Top 3' }).innerText()).includes('Teapots')); pass('top priorities');
+      assert.equal(await p.locator('.folder').count(), 9); await p.locator('.folder').nth(4).focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(100); assert.ok(p.url().endsWith('#articles')); pass('nine folders open their tabs, by keyboard too');
     },
     async () => { const gh = sample(), p = await device(gh), m = await device(gh, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
-      for (const [q, w] of [[p, 1440], [m, 375]]) for (const h of ['home', 'articles', 'articles/a1', 'conferences', 'conferences/c1', 'conferences/c2', 'opportunities', 'opportunities/o1', 'jobs']) {
+      for (const [q, w] of [[p, 1440], [m, 375]]) for (const h of ['home', 'articles', 'articles--a1', 'conferences', 'conferences--c1', 'conferences--c2', 'opportunities', 'opportunities--o1', 'jobs']) {
         await go(q, h); const r = await q.evaluate(() => ({ wide: document.documentElement.scrollWidth - innerWidth, junk: /\[object|undefined|NaN|\bnull\b/.test(document.body.innerText),
           tiny: [...document.querySelectorAll('main button, main input, main select, main textarea')].filter(e => e.offsetParent && !e.labels?.length && !e.getAttribute('aria-label') && !e.textContent.trim()).length }));
         assert.ok(r.wide <= 0, `${h} at ${w} scrolls sideways`); assert.ok(!r.junk, `${h} shows junk text`); assert.equal(r.tiny, 0, `${h} has a control without a name`);
-        if (shots) await q.screenshot({ path: `${shots}/p2-${h.replace('/', '-')}-${w}.png`, fullPage: true });
+        if (shots) await q.screenshot({ path: `${shots}/p2-${h}-${w}.png`, fullPage: true });
       }
       pass('no sideways scrolling, junk text, or unnamed controls at 375 and 1440');
     },

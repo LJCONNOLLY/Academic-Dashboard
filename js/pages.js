@@ -1,21 +1,13 @@
-// Trash, Settings, and choosing between two versions.
+// Trash and choosing between two versions.
 import { store } from './store.js';
 import { h, icon, button, card, panel, toast, dialog } from './ui.js';
 import { formatDate, formatStamp, isDate } from './dates.js';
-import { taskCard } from './fields.js';
-import { passwordSetup } from './connect.js';
 import { tabFor } from './tabs.js';
-
-/* ---- Tabs that arrive in a later phase ---- */
-export const comingSoon = tab => [
-  panel(tab.name),
-  card(null, h('p', { class: 'empty' }, 'This tab is not built yet. It arrives in a later phase. You can already keep tasks here.')),
-  tab.kind !== 'calendar' && taskCard(tab),
-].filter(Boolean);
+import { titleOf } from './model.js';
 
 export const gone = tab => [
   panel('Not here'),
-  card(null, h('p', {}, 'This item was deleted or has not loaded yet. Check Trash if you expected to see it.'), h('a', { href: `#/${encodeURIComponent(tab.id)}` }, `Back to ${tab.name}`)),
+  card(null, h('p', {}, 'This item was deleted or has not loaded yet. Check Trash if you expected to see it.'), h('a', { href: `#${tab.id}` }, `Back to ${tab.name}`)),
 ];
 
 /* ---- Trash ---- */
@@ -24,14 +16,14 @@ export function trash() {
   return [
     panel('Trash', 'Deleted items stay here until you restore them or delete them forever.'),
     card(null, rows.length ? h('ul', { class: 'tasks' }, rows.map(({ file, item }) => {
-      const name = item.title || item.name || 'Untitled';
+      const name = titleOf(item);
       return h('li', { class: 'task' },
         h('div', { class: 'grow' }, h('p', {}, name),
           h('p', { class: 'small' }, `${tabFor(file, item)?.name || 'Home'}. Deleted ${formatStamp(item.deletedAt)}.`)),
         button('Restore', () => { store.restore(file, item.id); toast('Restored.'); }, { 'aria-label': `Restore: ${name}` }),
         button('Delete forever', async () => {
           const yes = await dialog({
-            title: 'Delete this forever?', body: h('p', {}, `"${name}" will be removed and cannot be restored from this site.`),
+            title: 'Delete this forever?', body: h('p', {}, `"${name}" will be removed and cannot be restored.`),
             actions: [{ label: 'Delete forever', value: true, kind: 'main' }, { label: 'Keep it', value: false }],
           });
           if (yes) store.purge(file, item.id);
@@ -40,41 +32,15 @@ export function trash() {
   ];
 }
 
-/* ---- Settings (phase 1: connection only) ---- */
-export async function askDisconnect() {
-  const unsaved = store.dirtyFiles().length + store.conflicts.length;
-  const yes = await dialog({
-    title: 'Disconnect this browser?',
-    body: h('div', {},
-      unsaved > 0 && h('p', { class: 'notice' }, icon('alert'), 'Some changes on this device have not been saved to GitHub yet. Disconnecting will erase them.'),
-      h('p', {}, 'This removes the token and all saved copies from this browser. Your data on GitHub is not affected, and you can sign in again.')),
-    actions: [{ label: 'Disconnect', value: true, kind: 'main' }, { label: 'Stay connected', value: false }],
-  });
-  if (!yes) return;
-  store.disconnect();
-}
-
-export function settings() {
-  const c = store.connection;
-  return [
-    panel('Settings'),
-    card('Connection',
-      h('p', {}, `Your data lives in ${c.owner}/${c.repo}.`),
-      h('p', {}, 'Your token is saved only in this browser.'),
-      button('Disconnect', askDisconnect, { kind: 'main' })),
-    card('Password login', passwordSetup(() => store.connection)),
-  ];
-}
-
 /* ---- Same item edited in two places ---- */
-const LABELS = { title: 'Title', name: 'Name', due: 'Due date', done: 'Completed', notes: 'Notes', status: 'Status', nextStep: 'Next step', link: 'Link', deletedAt: 'Deleted', decision: 'Decision', needsInfo: 'Still needs', dueTime: 'Time', approx: 'Expected month', wordsNow: 'Current word count', checks: 'Checklists', start: 'Starts', end: 'Ends' };
+const LABELS = { title: 'Title', name: 'Name', due: 'Due date', done: 'Completed', notes: 'Notes', status: 'Status', nextStep: 'Next step', link: 'Link', deletedAt: 'Deleted', decision: 'Decision', needsInfo: 'Still needs', dueTime: 'Time', approx: 'Expected month', wordsNow: 'Current word count', checks: 'Checklists', steps: 'Steps', doneDates: 'Dates done', skipDates: 'Dates skipped', every: 'Repeats', meets: 'Meeting day and time', docs: 'Google Docs', quotes: 'Quotations', guest: 'Guest', book: 'Book', closes: 'How it closes', forTab: 'Tab it belongs to', group: 'Menu section', hidden: 'Hidden', print: 'Folder pattern', start: 'Starts', end: 'Ends' };
 const HIDE = new Set(['id', 'type', 'createdAt', 'updatedAt', 'order', 'movedTo', 'fromCall']);
 function show(k, v) {
   if (v === undefined || v === '' || v === null) return k === 'deletedAt' ? 'No' : 'Blank';
   if (k === 'deletedAt') return 'Yes';
   if (typeof v === 'boolean') return v ? 'Yes' : 'No';
   if (isDate(v)) return formatDate(v);
-  if (Array.isArray(v)) return v.map(x => `${x.text || x.url || 'Untitled'}${x.done ? ' (done)' : ''}`).join('\n') || 'Blank';
+  if (Array.isArray(v)) return v.map(x => (typeof x === 'string' ? x : `${x.text || x.url || x.date || 'Untitled'}${x.done ? ' (done)' : ''}`)).join('\n') || 'Blank';
   return typeof v === 'object' ? JSON.stringify(v) : String(v);
 }
 const words = k => LABELS[k] || k.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, c => c.toUpperCase());
@@ -89,10 +55,10 @@ export function openConflict(c) {
   return dialog({
     title: `Choose a version of "${saved.title || c.mine.title || saved.name || c.mine.name || 'Untitled'}"`,
     body: h('div', {}, h('p', {}, 'This item was edited in two places. Nothing has been lost.'),
-      h('div', { class: 'versions' }, side('This device', c.mine), side('Saved on GitHub', saved))),
+      h('div', { class: 'versions' }, side('This device', c.mine), side('Saved version', saved))),
     actions: [
       { label: 'Use this device', value: 'mine', kind: 'main' },
-      { label: 'Use GitHub', value: 'saved' },
+      { label: 'Use the saved version', value: 'saved' },
       { label: 'Keep both', value: 'both' },
       { label: 'Decide later', value: null }],
   }).then(choice => choice && store.resolve(c.id, choice));
