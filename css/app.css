@@ -130,3 +130,92 @@ main > * { min-width: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* Links, tags, and lists */
+a { color: var(--deep-brown); text-underline-offset: .18em; }
+.title { font-weight: 600; text-decoration-thickness: 1px; overflow-wrap: anywhere; }
+.title:hover { text-decoration-thickness: 2px; }
+.back { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; justify-self: start; font-weight: 500; }
+.tags { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.tags:not(:empty) { margin-top: .45rem; }
+.tag { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .65rem; border: 1.5px solid transparent; border-radius: 999px; background: var(--light-terracotta); color: var(--deep-brown); font-size: .85rem; font-weight: 500; }
+.tag .icon { width: 1rem; height: 1rem; }
+.tag-urgent { background: var(--terracotta); color: var(--white); font-weight: 600; }
+.tag-optional { border: 1.5px dashed var(--deep-brown); background: var(--white); }
+.tag-need { border-color: var(--deep-brown); }
+.task { align-items: flex-start; }
+.task > input[type=checkbox] { margin-top: 2px; }
+.task > .grow { padding-block: 2px; }
+.task .small { padding-left: 0; }
+.task .icon-btn { margin-top: -6px; }
+.done .title { text-decoration: line-through; }
+.dots { display: grid; gap: .7rem; }
+ol.dots { list-style: none; margin: 0; padding: 0; }
+.dots > li { position: relative; padding-left: 1.4rem; }
+.dots > li::before { content: ""; position: absolute; left: 0; top: .48em; width: .6rem; height: .6rem; border-radius: 50%; background: var(--terracotta); }
+.between { display: flex; align-items: flex-start; gap: .5rem; }
+.between .icon-btn { margin-top: -10px; }
+.notice.top { align-items: flex-start; flex-wrap: nowrap; }
+.notice .dots { gap: .3rem; margin-top: .5rem; }
+[aria-pressed=true].btn { background: var(--terracotta); border-color: var(--terracotta); color: var(--white); }
+summary { cursor: pointer; min-height: 32px; }
+summary h2 { display: inline; }
+details[open] summary { margin-bottom: .6rem; }
+
+/* Home */
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1.5rem; align-items: start; }
+.date-list { display: grid; gap: 1.1rem; }
+.date-row { display: flex; align-items: flex-start; gap: 1rem; }
+.date-row .numeral { flex: none; width: 4.2rem; font-size: 3.4rem; line-height: .9; text-align: center; }
+.folders-wrap { display: grid; gap: 1rem; }
+.folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 1.6rem 1.8rem; }
+.folder { position: relative; display: block; border-radius: var(--radius); container-type: inline-size; text-decoration: none; }
+.folder-art { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 3px 3px rgb(59 42 36 / .12)) drop-shadow(0 12px 16px rgb(59 42 36 / .14)); }
+.folder-label { position: absolute; left: 7.5%; top: 5.5cqw; width: 66%; height: 12cqw; display: flex; align-items: center; font: 600 clamp(.85rem, 5.6cqw, 1.1rem)/1.1 var(--font-head); overflow-wrap: anywhere; }
+.folder-note { display: block; margin-top: .3rem; text-align: center; font-size: .9rem; }
+.papers, .flap { transition: transform .25s ease; }
+.flap { transform-origin: 50% 100%; transform-box: fill-box; }
+.folder:hover .papers, .folder:focus-visible .papers { transform: translateY(-7px); }
+.folder:hover .flap, .folder:focus-visible .flap { transform: scaleY(.955); }
+.folder:hover .folder-label { text-decoration: underline; }
+
+/* Item pages */
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 1.1rem 1.25rem; align-items: start; }
+.field, .list-field { min-width: 0; }
+.wide { grid-column: 1 / -1; }
+.field .small { margin-top: .25rem; }
+textarea { display: block; resize: vertical; line-height: 1.55; }
+.link-row { display: flex; gap: .5rem; }
+.link-row input { flex: 1; }
+.list-field { display: grid; gap: .6rem; justify-items: start; }
+.list-field ul { width: 100%; display: grid; gap: .5rem; }
+.entry { display: flex; align-items: flex-start; gap: .3rem; }
+.entry-cols { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: .5rem; }
+.entry.done input[type=text] { text-decoration: line-through; }
+
+/* Article board */
+.board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1rem; align-items: stretch; }
+.column { display: grid; align-content: start; gap: .8rem; padding: 1rem; border: 2px dashed transparent; border-radius: var(--radius); background: var(--light-baby-blue); }
+.column.over { border-color: var(--deep-brown); background: var(--baby-blue); }
+.column h2 { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: 1.1rem; }
+.column ul { display: grid; gap: .8rem; }
+.board-card { display: grid; gap: .4rem; padding: 1rem; border-radius: 12px; background: var(--white); box-shadow: var(--shadow); cursor: grab; }
+.board-card > * { min-width: 0; }
+.move { display: flex; align-items: center; gap: .6rem; margin-top: .3rem; }
+.move label { flex: none; margin: 0; font-size: .9rem; }
+progress { width: 100%; height: 10px; border: 0; border-radius: 99px; overflow: hidden; background: var(--light-baby-blue); accent-color: var(--terracotta); }
+progress::-webkit-progress-bar { background: var(--light-baby-blue); border: 1px solid var(--deep-brown); border-radius: 99px; }
+progress::-webkit-progress-value { background: var(--terracotta); border-radius: 99px; }
+progress::-moz-progress-bar { background: var(--terracotta); }
+.decision { width: 9rem; }
+.decision label { margin: 0; }
+@media (max-width: 520px) {
+  .task > .grow { flex-basis: 55%; }
+  .decision { order: 5; width: 100%; padding-left: 44px; }
+  .panel { padding-block: 1.1rem; }
+}
+/* Two folders per row on a phone, with the label on a solid plate across the front */
+@media (max-width: 560px) {
+  .folders { grid-template-columns: 1fr 1fr; gap: 1.1rem .9rem; }
+  .folder-label { left: 9%; right: 9%; top: 41cqw; width: auto; height: auto; min-height: 25cqw; justify-content: center; padding: .2rem .3rem; border: 1.5px solid var(--deep-brown); border-radius: 8px; background: var(--cream); font-size: .88rem; text-align: center; }
+}

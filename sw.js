@@ -1,10 +1,11 @@
 // Lets the site open without internet. It stores only the site's own code,
 // never your data, and always prefers the newest version when online.
-const CACHE = 'acdash-code-v1';
+const CACHE = 'acdash-code-v2';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'css/tokens.css', 'css/app.css',
-  'js/app.js', 'js/dates.js', 'js/github.js', 'js/merge.js', 'js/pages.js', 'js/store.js', 'js/tabs.js', 'js/ui.js',
+  'js/app.js', 'js/articles.js', 'js/conferences.js', 'js/dates.js', 'js/fields.js', 'js/folders.js', 'js/github.js', 'js/home.js',
+  'js/merge.js', 'js/model.js', 'js/opportunities.js', 'js/pages.js', 'js/store.js', 'js/tabs.js', 'js/ui.js',
   'fonts/fraunces-latin-wght-normal.woff2', 'fonts/fraunces-latin-ext-wght-normal.woff2',
   'fonts/work-sans-latin-wght-normal.woff2', 'fonts/work-sans-latin-ext-wght-normal.woff2',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',

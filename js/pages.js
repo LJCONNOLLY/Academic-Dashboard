@@ -1,64 +1,20 @@
-// The pages that exist so far. More tabs are added in later phases.
+// Trash, Settings, the Connect screen, and choosing between two versions.
 import { store } from './store.js';
 import { h, icon, button, card, panel, toast, dialog } from './ui.js';
-import { todayISO, hourNow, formatLong, formatDate, formatStamp, daysLabel, isDate } from './dates.js';
-import { allTabs, tabFor } from './tabs.js';
-
-export function removeWithUndo(file, item) {
-  store.remove(file, item.id);
-  toast('Moved to Trash.', { label: 'Undo', run: () => store.restore(file, item.id) });
-}
-
-/* ---- Home (phase 1: greeting and a simple quick-add list) ---- */
-function taskRow(item) {
-  const title = h('input', {
-    class: 'inline', value: item.title, 'aria-label': 'Task', 'data-keep': `t-${item.id}`,
-    oninput: e => store.update('tasks', item.id, { title: e.target.value }, { quiet: true }),
-  });
-  return h('li', { class: item.done ? 'task done' : 'task' },
-    h('input', {
-      type: 'checkbox', checked: !!item.done, 'aria-label': `Complete: ${item.title}`, 'data-keep': `c-${item.id}`,
-      onchange: e => store.update('tasks', item.id, { done: e.target.checked }),
-    }),
-    h('div', { class: 'grow' }, title,
-      isDate(item.due) && h('p', { class: 'small' }, `${formatDate(item.due)}`, !item.done && ` (${daysLabel(item.due)})`)),
-    button(h('span', { class: 'btn-text' }, 'Delete'), () => removeWithUndo('tasks', item), { name: 'trash', 'aria-label': `Delete: ${item.title}` }));
-}
-
-export function home() {
-  const hour = hourNow();
-  const today = todayISO();
-  const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const tasks = store.items('tasks').sort((a, b) => !!a.done - !!b.done);
-
-  const title = h('input', { id: 'qa-title', required: true, autocomplete: 'off', 'data-keep': 'qa-title', maxlength: 500 });
-  const due = h('input', { id: 'qa-due', type: 'date', 'data-keep': 'qa-due' });
-  const form = h('form', {
-    class: 'quick', onsubmit: e => {
-      e.preventDefault();
-      if (!title.value.trim()) return;
-      const text = title.value.trim(), date = due.value;
-      title.value = ''; due.value = '';
-      store.add('tasks', { type: 'task', tab: 'home', title: text, due: date, done: false });
-    },
-  },
-  h('div', { class: 'grow' }, h('label', { for: 'qa-title' }, 'New task'), title),
-  h('div', {}, h('label', { for: 'qa-due' }, 'Due date (optional)'), due),
-  h('button', { class: 'btn btn-main', type: 'submit' }, 'Add'));
-
-  return [
-    panel(hello, `Today is ${formatLong(today)}.`,
-      h('span', { class: 'date-tile', 'aria-hidden': 'true' }, h('span', { class: 'numeral' }, String(Number(today.slice(8)))))),
-    card('Quick add', form,
-      tasks.length ? h('ul', { class: 'tasks' }, tasks.map(taskRow))
-        : h('p', { class: 'empty' }, 'Nothing here yet. Add a task to try out saving.')),
-  ];
-}
+import { formatDate, formatStamp, isDate } from './dates.js';
+import { taskCard } from './fields.js';
+import { tabFor } from './tabs.js';
 
 /* ---- Tabs that arrive in a later phase ---- */
 export const comingSoon = tab => [
   panel(tab.name),
-  card(null, h('p', { class: 'empty' }, 'This tab is not built yet. It arrives in a later phase.')),
+  card(null, h('p', { class: 'empty' }, 'This tab is not built yet. It arrives in a later phase. You can already keep tasks here.')),
+  tab.kind !== 'calendar' && taskCard(tab),
+].filter(Boolean);
+
+export const gone = tab => [
+  panel('Not here'),
+  card(null, h('p', {}, 'This item was deleted or has not loaded yet. Check Trash if you expected to see it.'), h('a', { href: `#/${encodeURIComponent(tab.id)}` }, `Back to ${tab.name}`)),
 ];
 
 /* ---- Trash ---- */
@@ -109,13 +65,14 @@ export function settings() {
 }
 
 /* ---- Same item edited in two places ---- */
-const LABELS = { title: 'Title', name: 'Name', due: 'Due date', done: 'Completed', notes: 'Notes', status: 'Status', nextStep: 'Next step', link: 'Link', deletedAt: 'Deleted', decision: 'Decision' };
-const HIDE = new Set(['id', 'type', 'createdAt', 'updatedAt', 'tab', 'order']);
+const LABELS = { title: 'Title', name: 'Name', due: 'Due date', done: 'Completed', notes: 'Notes', status: 'Status', nextStep: 'Next step', link: 'Link', deletedAt: 'Deleted', decision: 'Decision', needsInfo: 'Still needs', dueTime: 'Time', approx: 'Expected month', wordsNow: 'Current word count', checks: 'Checklists', start: 'Starts', end: 'Ends' };
+const HIDE = new Set(['id', 'type', 'createdAt', 'updatedAt', 'order', 'movedTo', 'fromCall']);
 function show(k, v) {
   if (v === undefined || v === '' || v === null) return k === 'deletedAt' ? 'No' : 'Blank';
   if (k === 'deletedAt') return 'Yes';
   if (typeof v === 'boolean') return v ? 'Yes' : 'No';
   if (isDate(v)) return formatDate(v);
+  if (Array.isArray(v)) return v.map(x => `${x.text || x.url || 'Untitled'}${x.done ? ' (done)' : ''}`).join('\n') || 'Blank';
   return typeof v === 'object' ? JSON.stringify(v) : String(v);
 }
 const words = k => LABELS[k] || k.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, c => c.toUpperCase());
@@ -169,5 +126,3 @@ export function connect() {
     h('label', { for: 'repo' }, 'Private data repository'), repo,
     error, go)));
 }
-
-export const tabName = id => allTabs().find(t => t.id === id)?.name;

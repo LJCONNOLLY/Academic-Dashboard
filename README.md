@@ -11,4 +11,5 @@ Tests (all test data is invented):
 ```bash
 node --test tests/unit.test.mjs
 node tests/phase1.cjs
+node tests/phase2.cjs
 ```

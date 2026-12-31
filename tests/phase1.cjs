@@ -3,7 +3,10 @@ const { chromium } = require('playwright'); const assert = require('assert');
 const { serve, FakeGitHub, connect, saved, TOKEN } = require('./helpers.cjs');
 const shots = process.argv[2];
 let ok = 0; const pass = m => { ok++; console.log('ok  ' + m); };
-const names = p => p.$$eval('.task input.inline', els => els.map(e => e.value));
+const names = p => p.$$eval('.task .title', els => els.map(e => e.textContent));
+const open = async (p, n) => { if (!/#\/home$/.test(p.url())) await p.locator('.nav a').first().click(); await p.locator('.task .title').getByText(n, { exact: true }).click(); await p.waitForSelector('#f-title'); };
+const edit = async (p, from, to) => { await open(p, from); await p.fill('#f-title', to); };
+const back = p => p.locator('.nav a').first().click();
 
 (async () => {
   const site = await serve(); const b = await chromium.launch(); const errors = [];
@@ -15,7 +18,7 @@ const names = p => p.$$eval('.task input.inline', els => els.map(e => e.value));
     p.on('console', m => { if (/Content Security|Refused/.test(m.text())) errors.push(m.text()); });
     return p;
   };
-  const add = async (p, t, due) => { await p.fill('#qa-title', t); if (due) await p.fill('#qa-due', due); await p.click('.quick button'); };
+  const add = async (p, t, due) => { await p.fill('#qa-title', t); if (due) await p.fill('#qa-due', due); await p.locator('.quick button').first().click(); };
   const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
   const groups = [async () => { // Connect
@@ -34,13 +37,13 @@ const names = p => p.$$eval('.task input.inline', els => els.map(e => e.value));
     await add(p, '<img src=x onerror=alert(1)> Café 📚', day(3)); await saved(p);
     assert.equal(gh.items('tasks').length, 1); assert.equal(await p.locator('main img').count(), 0); pass('typed HTML is shown as plain text and accents survive');
     assert.equal(await p.locator('.nav [aria-current] .count').innerText().then(t => t.trim()[0]), '1'); pass('menu counts deadlines in the next 14 days');
-    const w = gh.writes; await p.locator('.task input.inline').click(); await p.keyboard.press('End');
+    const w = gh.writes; await p.locator('.task .title').click(); await p.locator('#f-title').click(); await p.keyboard.press('End');
     await p.keyboard.type(' edited in one go', { delay: 40 });
     assert.equal(await p.locator('.status').innerText(), 'Saving'); await saved(p);
     assert.equal(gh.writes, w + 1); assert.ok(gh.items('tasks')[0].title.endsWith('edited in one go')); pass('typing autosaves once, after the pause');
-    await p.locator('.task input[type=checkbox]').check(); await saved(p); await p.reload(); await p.waitForSelector('.task.done'); pass('complete survives reload');
+    await back(p); await p.locator('.task input[type=checkbox]').check(); await saved(p); await p.reload(); await p.waitForSelector('.task.done'); pass('complete survives reload');
     await p.getByRole('button', { name: /^Delete:/ }).click(); await saved(p); assert.ok(gh.items('tasks')[0].deletedAt);
-    await p.click('text=Trash'); await p.getByRole('button', { name: /^Restore:/ }).click(); await saved(p);
+    await p.locator('.nav').getByText('Trash').click(); await p.getByRole('button', { name: /^Restore:/ }).click(); await saved(p);
     await p.goto(site.url + '#/home'); await p.reload(); await p.waitForSelector('.task'); pass('delete goes to Trash and restores after reload');
     await p.getByRole('button', { name: /^Delete:/ }).click(); await p.goto(site.url + '#/trash');
     await p.getByRole('button', { name: /^Delete forever:/ }).click(); await p.locator('dialog').getByRole('button', { name: 'Delete forever' }).click();
@@ -52,13 +55,13 @@ const names = p => p.$$eval('.task input.inline', els => els.map(e => e.value));
     const gh = new FakeGitHub({ tasks: { schema: 1, items: [{ id: 'x', type: 'task', title: 'Shared', updatedAt: '1' }, { id: 'y', type: 'task', title: 'Other', updatedAt: '1' }] } });
     const A = await device(gh), B = await device(gh);
     for (const p of [A, B]) { await connect(p, site.url); await p.waitForSelector('.task'); }
-    await A.locator('.task input.inline').nth(0).fill('Edited on A'); await B.locator('.task input.inline').nth(1).fill('Edited on B');
+    await edit(A, 'Shared', 'Edited on A'); await edit(B, 'Other', 'Edited on B'); await back(A); await back(B);
     await add(A, 'New on A'); await add(B, 'New on B'); await saved(A); await saved(B);
     assert.deepEqual(gh.items('tasks').map(i => i.title).sort(), ['Edited on A', 'Edited on B', 'New on A', 'New on B']); pass('two devices editing different items at once: nothing lost');
-    for (const p of [A, B]) { await p.reload(); await p.waitForSelector('.task'); await saved(p); assert.equal((await names(p)).length, 4); }
-    await A.locator('.task input.inline').nth(0).fill('Version A'); await saved(A);
+    for (const p of [A, B]) { await back(p); await p.reload(); await p.waitForSelector('.task'); await saved(p); assert.equal((await names(p)).length, 4); }
+    await edit(A, 'Edited on A', 'Version A'); await saved(A);
     // B has not heard about it yet
-    await B.locator('.task input.inline').nth(0).fill('Version B');
+    await edit(B, 'Edited on A', 'Version B');
     await B.getByText('was edited in two places').waitFor(); await B.waitForTimeout(500);
     assert.ok(gh.items('tasks').some(i => i.title === 'Version A')); await B.reload();
     await B.getByRole('button', { name: 'Choose a version' }).click();
@@ -66,8 +69,8 @@ const names = p => p.$$eval('.task input.inline', els => els.map(e => e.value));
     const d = await B.locator('dialog').innerText(); assert.ok(d.includes('Version A') && d.includes('Version B')); pass('same item edited twice: both versions shown, even after a reload');
     await B.locator('dialog').getByRole('button', { name: 'Keep both' }).click(); await saved(B);
     const t = gh.items('tasks').map(i => i.title); assert.ok(t.includes('Version A') && t.includes('Version B')); pass('keep both');
-    await A.reload(); await saved(A);
-    await A.locator('.task input.inline').nth(1).fill('Second A'); await saved(A); await B.locator('.task input.inline').nth(1).fill('Second B');
+    await A.reload(); await saved(A); await B.waitForTimeout(400);
+    await edit(A, 'New on A', 'Second A'); await saved(A); await edit(B, 'New on A', 'Second B');
     await B.getByRole('button', { name: 'Choose a version' }).click(); await B.locator('dialog').getByRole('button', { name: 'Use this device' }).click(); await saved(B);
     assert.ok(gh.items('tasks').some(i => i.title === 'Second B')); assert.equal(await B.locator('.banners .notice').count(), 0); pass('use this device');
   }, async () => { // Offline, with the real offline support switched on

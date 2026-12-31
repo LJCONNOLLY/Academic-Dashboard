@@ -1,7 +1,13 @@
 // The frame around every page: left menu, save status, and page switching.
 import { store } from './store.js';
 import { h, icon, button } from './ui.js';
-import { visibleTabs, allTabs, upcomingCounts } from './tabs.js';
+import { visibleTabs, allTabs } from './tabs.js';
+import { upcomingCounts, findAnywhere } from './model.js';
+import { itemPage } from './fields.js';
+import { home } from './home.js';
+import { articles } from './articles.js';
+import { conferences } from './conferences.js';
+import { opportunities } from './opportunities.js';
 import { todayISO } from './dates.js';
 import * as pages from './pages.js';
 
@@ -15,12 +21,13 @@ const EXTRA = [
   { id: 'trash', name: 'Trash', icon: 'trash' },
   { id: 'settings', name: 'Settings', icon: 'settings' },
 ];
-const BUILT = { home: pages.home, trash: pages.trash, settings: pages.settings };
+const BUILT = { home, articles, conferences, opportunities, trash: pages.trash, settings: pages.settings };
 
 let nav, main, statusBox, banner, menuBtn, frame, shownPage, shownDay;
 
+const parts = () => location.hash.replace(/^#\/?/, '').split('/').map(p => { try { return decodeURIComponent(p); } catch { return ''; } });
 const route = () => {
-  const id = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
+  const id = parts()[0];
   if (EXTRA.some(t => t.id === id) || allTabs().some(t => t.id === id)) return id;
   return visibleTabs()[0]?.id || 'settings';
 };
@@ -87,7 +94,7 @@ function syncInert() {
 function keepFocus(root, draw) {
   const el = root.contains(document.activeElement) ? document.activeElement : null;
   const key = el?.dataset?.keep;
-  const text = el?.matches?.('input:not([type=checkbox]):not([type=date]), textarea');
+  const text = el?.matches?.('input:not([type=checkbox]):not([type=date]):not([type=number]), textarea');
   const at = text ? [el.selectionStart, el.selectionEnd] : null;
   const drafts = [...root.querySelectorAll('[data-keep^="qa-"]')].map(x => [x.dataset.keep, x.value]);
   draw();
@@ -100,15 +107,22 @@ function keepFocus(root, draw) {
 const typing = () => main.contains(document.activeElement) &&
   document.activeElement.matches('input:not([type=checkbox]), textarea, select');
 
-let pendingDraw = false;
+// Never redraw under someone's fingers: wait for typing, presses, and drags to end.
+let pendingDraw = false, pressing = false, dragging = false;
+const busy = () => typing() || pressing || dragging;
 function drawPage() {
   pendingDraw = false;
   const id = route();
   const tab = allTabs().find(t => t.id === id);
   const page = BUILT[tab ? tab.kind : id];
-  const moved = id !== shownPage;
-  shownPage = id; shownDay = todayISO();
-  const draw = () => main.replaceChildren(...(page ? page(tab) : pages.comingSoon(tab)));
+  const itemId = tab && parts()[1];
+  const key = itemId ? `${id}/${itemId}` : id;
+  const moved = key !== shownPage;
+  shownPage = key; shownDay = todayISO();
+  const draw = () => {
+    const found = itemId && findAnywhere(itemId);
+    main.replaceChildren(...(found ? itemPage(tab, found.file, found.item) : itemId ? pages.gone(tab) : page ? page(tab) : pages.comingSoon(tab)));
+  };
   if (moved) {
     draw();
     scrollTo(0, 0);
@@ -169,13 +183,14 @@ store.addEventListener('change', e => {
   drawNav();
   drawStatus();
   const { source } = e.detail;
-  if (source === 'typing') return;
-  if (source === 'remote' && typing()) { pendingDraw = true; return; }
+  if (source === 'typing' || (source === 'remote' && busy())) { pendingDraw = true; return; }
   drawPage();
 });
-addEventListener('focusout', () => setTimeout(() => {
-  if (pendingDraw && frame?.isConnected && !typing()) drawPage();
-}, 250));
+addEventListener('pointerdown', () => { pressing = true; }, true);
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { pressing = false; }, 60), true);
+addEventListener('dragstart', () => { dragging = true; }, true);
+addEventListener('dragend', () => { dragging = false; pressing = false; }, true);
+setInterval(() => { if (pendingDraw && frame?.isConnected && !busy()) drawPage(); }, 300);
 addEventListener('hashchange', () => {
   if (!frame?.isConnected) return;
   drawNav(); drawPage();
@@ -184,7 +199,7 @@ addEventListener('hashchange', () => {
 addEventListener('keydown', e => { if (e.key === 'Escape' && frame?.isConnected) closeMenu(); });
 phone.addEventListener('change', () => { if (frame?.isConnected) { frame.classList.remove('open'); syncInert(); } });
 // Move to the new day after midnight without a reload.
-setInterval(() => { if (frame?.isConnected && shownDay !== todayISO() && !typing()) { drawNav(); drawPage(); } }, 30000);
+setInterval(() => { if (frame?.isConnected && shownDay !== todayISO() && !busy()) { drawNav(); drawPage(); } }, 30000);
 
 store.resume();
 drawFrame();
