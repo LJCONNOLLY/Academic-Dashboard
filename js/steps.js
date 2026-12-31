@@ -5,9 +5,9 @@ import { h, icon, button, card, panel, toast } from './ui.js';
 import { formatDate, isDate, todayISO } from './dates.js';
 import { SCHEMA, stepsOf, progressOf, titleOf, monthName, tabOfKind } from './model.js';
 import { linkTo, listField, setDone, addBox, itemRow, pickDate, isPassed, dueText } from './fields.js';
-import { partsOf, partDone, currentPart, currentStep, dueWords, focus, setFocus, projectsIn, projectOf, nextLine, itemPercent, tabPercent } from './plan.js';
-import { waveBar, wavy } from './wave.js';
-import { timer, timerFor, startTimer, clearTimer } from './timer.js';
+import { partsOf, partDone, currentPart, currentStep, dueWords, focus, setFocus, projectsIn, projectOf, nextLine, itemPercent, tabPercent, staged, stageOf, suggested, STAGE_NAMES } from './plan.js';
+import { trail, waveBar, wavy } from './wave.js';
+import { timer, timerFor, otherTimer, startTimer, clearTimer } from './timer.js';
 import { sessionForm } from './dissertation.js';
 import { change } from './wins.js';
 import { cheer } from './cheer.js';
@@ -40,21 +40,55 @@ export function checkStep(file, id, stepId, done = true) {
   } else toast(`${KIND_WORDS[(stepsOf(now).filter(s => s.done).length + stepId.charCodeAt(0)) % KIND_WORDS.length]}${next?.text ? ` Next: ${next.text}` : ''}`, undo);
 }
 
-// Finishing the last substep finishes the step.
+// Finishing the last substep finishes the step, unless it still needs editing.
 function checkSub(file, id, stepId, subId, done) {
   const item = store.find(file, id), key = (item.steps || []).some(s => s.id === stepId) ? 'steps' : 'checks', step = item[key].find(s => s.id === stepId);
   const put = (d, over) => change(file, store.find(file, id), { [key]: store.find(file, id)[key].map(s => (s.id === stepId ? { ...s, ...over, subs: s.subs.map(x => (x.id === subId ? { ...x, done: d } : x)) } : s)) }, { quiet: true });
-  if (done && !step.done && step.subs.every(x => x.done || x.id === subId)) { checkStep(file, id, stepId); return; }
+  if (done && !step.done && !staged(step) && step.subs.every(x => x.done || x.id === subId)) { checkStep(file, id, stepId); return; }
   put(done, done ? {} : { done: false });
   const left = step.subs.filter(x => !x.done && x.id !== subId).length;
-  toast(done ? `Good. ${left} smaller ${left === 1 ? 'step' : 'steps'} left in this one.` : 'Unchecked. It is back on your list.', done ? { label: 'Undo', run: () => put(false) } : undefined);
+  toast(done && !left ? 'Good. Every piece of this draft is in place.' : done ? `Good. ${left} smaller ${left === 1 ? 'step' : 'steps'} left in this one.` : 'Unchecked. It is back on your list.', done ? { label: 'Undo', run: () => put(false) } : undefined);
 }
 
-/* ---- A 25-minute timer for the step you are on ---- */
+/* ---- Draft, edit, finalize ---- */
+export function patchStep(file, id, stepId, patch) {
+  const item = store.find(file, id), key = (item.steps || []).some(s => s.id === stepId) ? 'steps' : 'checks';
+  return { [key]: item[key].map(s => (s.id === stepId ? { ...s, ...patch } : s)) };
+}
+export function setStage(file, id, stepId, to, more = {}) {
+  const step = stepsOf(store.find(file, id)).find(s => s.id === stepId), was = stageOf(step);
+  change(file, store.find(file, id), patchStep(file, id, stepId, { ...more, stage: to }), { quiet: true });
+  toast(to > was ? `${['Draft', 'Editing'][to - 1]} done. On to ${['', 'editing', 'finalizing'][to]}.` : `Back to ${STAGE_NAMES[to].toLowerCase()}.`, { label: 'Undo', run: () => change(file, store.find(file, id), patchStep(file, id, stepId, { stage: was }), { quiet: true }) });
+}
+// Without a file it only shows where you are. With one, each stage can be chosen.
+export function stageTrack(step, pick) {
+  const at = stageOf(step);
+  return h('ol', { class: 'stages', 'aria-label': 'Draft, edit, finalize' }, STAGE_NAMES.map((name, i) => {
+    const words = i < at ? `${name} done` : i === at ? `${name}: you are here` : name, look = { class: `stage${i < at ? ' stage-over' : ''}`, 'aria-current': i === at ? 'step' : null };
+    return h('li', {}, wavy(pick ? h('button', { type: 'button', ...look, 'data-keep': `stage-${step.id}-${i}`, onclick: () => i !== at && pick(i) }, words) : h('span', look, words), { fill: i < at ? '#8C5E49' : i === at ? '#EAD6C9' : '#FFFFFF', seed: name + step.id }));
+  }));
+}
+
+/* ---- The timer for the step you are on ---- */
+// The first two are the main ones; the rest keep it from going stale.
+const CHEERS = ['Keep it up. The world needs your work.', 'Keep going. The world needs your work.', 'You are closer than you think.', 'Keep it up. The world needs your work.', 'Someone out there needs to read this.', 'Future you will be so glad you did.'];
+const lengths = new Map(); // step: the minutes you chose
+export const chooseLength = (stepId, minutes) => lengths.set(stepId, minutes);
+function pushButton(file, item, s) {
+  const key = `${s.id}-${stageOf(s)}`, minutes = lengths.get(s.id) || suggested(s), again = s.last !== undefined;
+  const line = again ? CHEERS[(new Date().getDate() + key.charCodeAt(0)) % CHEERS.length] : 'The world needs your work.';
+  return h('div', { class: 'push-wrap' },
+    h('div', { class: 'lengths', role: 'group', 'aria-label': 'How many minutes' }, [5, 10, 15, 20, 25, 30].map(m => button(String(m), () => { lengths.set(s.id, m); redraw(); }, { 'aria-pressed': String(m === minutes), 'aria-label': `${m} minutes`, 'data-keep': `length-${m}` })), h('span', { 'aria-hidden': 'true' }, 'minutes')),
+    h('button', { type: 'button', class: 'push', 'data-keep': 'next-timer', onclick: () => startTimer('writing', minutes, s.text, { file, id: item.id, step: s.id, from: location.hash }) },
+      h('span', {}, line), ' ', h('strong', {}, `Just ${minutes}${again ? ' more' : ''} minutes`)));
+}
 export function workTimer() {
   const running = timerFor('writing');
+  if (running?.work) return card(running.note || 'Your timer', runningTimer(running));
   return running && card(null, timer({ what: 'writing', choices: [25], done: spent => [h('p', {}, `${spent} ${spent === 1 ? 'minute' : 'minutes'} done. Add it to your writing log?`), sessionForm(tabOfKind('dissertation')?.file || 'dissertation', spent, clearTimer, 'home', running.note)] }));
 }
+
+const runningTimer = () => timer({ what: 'writing', choices: [25], done: spent => [h('p', {}, `You did ${spent} ${spent === 1 ? 'minute' : 'minutes'}. It is saved as a win.`), button('Say what you got done', () => { location.hash = 'time-up'; }, { kind: 'main', 'data-keep': 'time-up' })] });
 
 /* ---- The first step, or one more ---- */
 const adding = new Set();
@@ -89,7 +123,8 @@ function oldNext(file, item) {
 
 /* ---- The checklist ---- */
 const editing = new Set(), lastStep = new Map();
-let asking = '';
+let asking = '', stuck = '';
+export const askSmaller = stepId => { asking = stepId; stuck = stepId; lengths.set(stepId, 5); };
 export function subList(file, item, s) {
   const id = `qa-sub-${s.id}`, input = asking === s.id && h('input', { id, 'data-keep': id, autocomplete: 'off', maxlength: 300, required: true });
   if (!s.subs?.length && !input) return null;
@@ -100,20 +135,39 @@ export function subList(file, item, s) {
       if (!text) return;
       input.value = '';
       store.update(file, item.id, { [key]: now[key].map(x => (x.id === s.id ? { ...x, subs: [...(x.subs || []), { id: uid(), text, done: false }] } : x)) });
-    } }, h('div', { class: 'grow' }, h('label', { for: id }, `Substep of "${s.text || 'this step'}"`), input), h('button', { class: 'btn btn-main', type: 'submit' }, 'Add'), button('Done adding', () => { asking = ''; redraw(); }, { 'data-keep': 'sub-done' })));
+    } }, h('div', { class: 'grow' }, h('label', { for: id }, stuck === s.id ? 'What is one tiny piece you could do in 5 minutes?' : `Substep of "${s.text || 'this step'}"`), input), h('button', { class: 'btn btn-main', type: 'submit' }, 'Add'), button('Done adding', () => { asking = ''; stuck = ''; redraw(); }, { 'data-keep': 'sub-done' })));
+}
+const tick = (file, item, s, attrs) => h('input', { type: 'checkbox', checked: !!s.done, 'data-keep': `step-${s.id}`, 'aria-label': `Complete: ${s.text || 'step'}`, ...attrs, onchange: e => {
+  const done = e.target.checked;
+  checkStep(file, item.id, s.id, done);
+  // The keyboard stays with the checklist.
+  if (done && (document.activeElement === document.body || !document.activeElement)) ['.step-now input', '[data-keep="finish"]', '[data-keep="edit-steps"]'].map(q => document.querySelector(q)).find(Boolean)?.focus({ preventScroll: true });
+} });
+const subButton = s => asking !== s.id && h('button', { type: 'button', class: 'add-sub', 'data-keep': `add-sub-${s.id}`, 'aria-label': `Add a substep to: ${s.text || 'this step'}`, onclick: () => { asking = s.id; redraw(); document.getElementById(`qa-sub-${s.id}`)?.focus(); } }, icon('plus'), 'Substep');
+const stepDate = (file, item, s) => { const passed = !s.done && isDate(s.due) && s.due < todayISO(); return isDate(s.due) && !s.done && h('span', { class: 'step-date' }, passed ? `Was planned for ${formatDate(s.due, { month: 'short', day: 'numeric' })}` : formatDate(s.due, { weekday: 'short', month: 'short', day: 'numeric' }), passed && pickDate(file, item, s)); };
+// One stop on the trail. The next step opens into a box with everything needed to start.
+// Substeps of the other steps wait on the to-do list, so there is only one thing to look at.
+function stop(file, item, s, i, now) {
+  const words = h('span', { class: 'step-words' }, s.text || 'Untitled step'), box = tick(file, item, s, { class: 'stone' }), arrive = now && lastStep.has(item.id) && lastStep.get(item.id) !== s.id;
+  const stone = h('span', { class: 'stone-spot' }, box, now && h('span', { class: 'stone-number', 'aria-hidden': 'true' }, i + 1));
+  stone.style.setProperty('--sway', Math.sin(i * 1.1).toFixed(2));
+  if (!now) return h('li', { class: `step stop${s.done ? ' step-done' : ''}` }, h('label', { class: 'step-line' }, stone, h('span', { class: 'stop-number' }, `${i + 1}.`), words), stepDate(file, item, s));
+  const timing = timerFor('writing'), mine = timing?.work?.step === s.id, id = `last-${s.id}`, split = staged(s);
+  const last = s.last !== undefined && h('div', { class: 'last-time' }, h('label', { for: id }, 'Last time'), h('textarea', { id, 'data-keep': id, rows: 1, maxlength: 2000, placeholder: 'Where did you leave off?', value: s.last, oninput: e => store.update(file, item.id, patchStep(file, item.id, s.id, { last: e.target.value }), { quiet: true }) }));
+  const row = (...kids) => h('div', { class: 'row step-tools' }, kids);
+  return h('li', { class: `step stop step-now${arrive ? ' arrive' : ''}`, 'aria-current': 'step' }, stone,
+    wavy(h('div', { class: 'now-box' }, h('h3', {}, words), stepDate(file, item, s),
+      split && stageTrack(s, to => setStage(file, item.id, s.id, to)), last, subList(file, item, s),
+      mine ? [h('p', { class: 'lead' }, 'You are doing it. One small piece at a time.'), runningTimer()] : otherTimer('writing') ? timer({ what: 'writing' }) : !timing && pushButton(file, item, s),
+      row(button(split ? 'It is all finished' : 'I finished this', () => checkStep(file, item.id, s.id), { class: 'add-sub', 'data-keep': 'finish-step' }), subButton(s),
+        button(split ? 'Make it one checkbox' : 'Add draft, edit, finalize', () => store.update(file, item.id, patchStep(file, item.id, s.id, { stages: split ? 'no' : 'yes' })), { class: 'add-sub', 'data-keep': 'split-step' }))), { fill: '#C5DCEE', seed: s.id }));
 }
 function row(file, item, s, now) {
-  const words = h('span', { class: 'step-words' }, s.text || 'Untitled step'), passed = !s.done && isDate(s.due) && s.due < todayISO();
+  const words = h('span', { class: 'step-words' }, s.text || 'Untitled step');
   const line = h('li', { class: `step${now ? ' step-now' : s.done ? ' step-done' : ''}${now && lastStep.has(item.id) && lastStep.get(item.id) !== s.id ? ' arrive' : ''}`, 'aria-current': now ? 'step' : null },
-    h('label', { class: 'step-line' }, h('input', { type: 'checkbox', checked: !!s.done, 'data-keep': `step-${s.id}`, 'aria-label': `Complete: ${s.text || 'step'}`, onchange: e => {
-      const done = e.target.checked;
-      checkStep(file, item.id, s.id, done);
-      // The finished step is tucked away, so the keyboard moves on to the next one.
-      if (done && (document.activeElement === document.body || !document.activeElement)) ['.step-now input', '[data-keep="finish"]', '[data-keep="edit-steps"]'].map(q => document.querySelector(q)).find(Boolean)?.focus({ preventScroll: true });
-    } }), words),
+    h('label', { class: 'step-line' }, tick(file, item, s), words),
     now && h('span', { class: 'step-flag' }, 'Do this next'),
-    isDate(s.due) && !s.done && h('span', { class: 'step-date' }, passed ? `Was planned for ${formatDate(s.due, { month: 'short', day: 'numeric' })}` : formatDate(s.due, { weekday: 'short', month: 'short', day: 'numeric' }), passed && pickDate(file, item, s)),
-    now && asking !== s.id && h('button', { type: 'button', class: 'add-sub', 'data-keep': `add-sub-${s.id}`, 'aria-label': `Add a substep to: ${s.text || 'this step'}`, onclick: () => { asking = s.id; redraw(); document.getElementById(`qa-sub-${s.id}`)?.focus(); } }, icon('plus'), 'Substep'),
+    stepDate(file, item, s), now && subButton(s),
     subList(file, item, s));
   return now ? wavy(line, { fill: '#C5DCEE', seed: s.id }) : line;
 }
@@ -134,19 +188,22 @@ export function checklist(file, item) {
 export function stepsCard(file, item, title = 'Steps', facts = true) {
   const parts = partsOf(item), part = parts.find(p => p.id === viewing.get(item.id)) || currentPart(item), all = progressOf(item), p = progressOf({ steps: part.steps });
   if (editing.has(item.id)) return editor(file, item);
-  const now = currentStep(item), many = parts.length > 1, running = workTimer(), due = dueWords(item);
+  const now = currentStep(item), many = parts.length > 1, timing = timerFor('writing'), due = dueWords(item);
+  // The timer sits in the box of its own step. A timer for something else is shown below.
+  const running = timing && !(now && timing.work?.step === now.id && part.steps.includes(now)) && workTimer(), at = part.steps.indexOf(now), walked = at >= 0 ? at : part.steps.filter(s => s.done).length - (part.steps.every(s => s.done) ? 1 : 0);
+  const list = part.steps.length > 0 && h('ol', { class: 'steps trail' }, part.steps.map((s, i) => stop(file, item, s, i, s === now)));
+  if (list) trail(list, `${item.id}-${part.id}`, walked);
   const out = h('section', { class: 'steps-card full-width' },
-    h('div', { class: 'steps-head' }, h('h2', {}, title),
+    h('div', { class: 'steps-head' }, title && h('h2', {}, title),
       many && h('div', { class: 'part-pick' }, h('label', { for: 'part-pick' }, 'Part'), h('select', { id: 'part-pick', 'data-keep': 'part-pick', onchange: e => { viewing.set(item.id, e.target.value); redraw(); } },
         parts.map(x => { const q = progressOf({ steps: x.steps }); return h('option', { value: x.id, selected: x.id === part.id }, `${x.name} (${q.done} of ${q.total})`); }))),
-      facts && (due || (p && !many)) && h('p', { class: 'step-facts' }, [due, p && !many && `${p.done} of ${p.total} ${p.total === 1 ? 'step' : 'steps'} done`].filter(Boolean).join('. '))),
+      facts && (due || (p && !many)) && h('p', { class: 'step-facts' }, [due, p && !many && `${p.done} of ${p.total} ${p.total === 1 ? 'step' : 'steps'} done (${itemPercent(item)}%)`].filter(Boolean).join('. '))),
     oldNext(file, item),
-    part.steps.length > 0 && h('ol', { class: 'steps' }, part.steps.map(s => row(file, item, s, s === now))),
+    list,
     all && all.done === all.total && !item.done && h('div', { class: 'notice calm' }, h('p', { class: 'grow' }, 'Every step is done.'), button('Mark complete', () => setDone(file, item, true), { kind: 'main', 'data-keep': 'finish' })),
     p && p.done === p.total && all.done < all.total && h('p', {}, 'This part is finished.'),
     (!all || adding.has(item.id)) && !item.done && firstStep(file, item),
-    all && h('div', { class: 'row' }, button('Edit steps', () => { editing.add(item.id); adding.delete(item.id); redraw(); }, { 'data-keep': 'edit-steps' }),
-      now && !running && button('Start 25 minutes', () => startTimer('writing', 25, now.text), { 'data-keep': 'next-timer' })),
+    all && h('div', { class: 'row' }, button('Edit steps', () => { editing.add(item.id); adding.delete(item.id); redraw(); }, { 'data-keep': 'edit-steps' })),
     running);
   lastStep.set(item.id, now?.id);
   return out;
@@ -207,9 +264,9 @@ export function closed(key, label, build, start = false) {
 /* ---- A category page: overview, the steps of one project, and the rest closed ---- */
 export function categoryPage(tab, { overview, noun, plural, start, details }) {
   const main = projectOf(tab), rest = projectsIn(tab).filter(p => p.item.id !== main?.item.id);
-  return [panel(tab.name, null, waveBar(`tab-${tab.id}`, tabPercent(tab), { label: tab.name, tone: 'clay' })),
+  return [panel(tab.name, null, !(main && stepsOf(main.item).length) && waveBar(`tab-${tab.id}`, tabPercent(tab), { label: tab.name, tone: 'clay' })),
     main ? passed(main.file, main.item) : null,
-    main ? stepsCard(main.file, main.item, titleOf(main.item) === tab.name || main.item.type === 'dissertation' ? 'Steps' : titleOf(main.item)) : start ? card(`Start with one ${noun}`, addBox(start)) : null,
+    main ? stepsCard(main.file, main.item, titleOf(main.item) === tab.name || main.item.type === 'dissertation' ? '' : titleOf(main.item)) : start ? card(`Start with one ${noun}`, addBox(start)) : null,
     rest.length ? card(`Other ${plural} (${rest.length})`, h('ul', { class: 'tasks' }, rest.map(p => itemRow(p.file, p.item, { meta: [dueText(p.item), nextLine(p.item)] })))) : null,
     ...closed(tab.id, 'Details', () => [overview && h('p', {}, overview), ...[details()].flat(Infinity)])].filter(Boolean);
 }
@@ -223,5 +280,5 @@ export const countWords = count;
 export function overviewOf(item) {
   const noun = (SCHEMA[item.type]?.noun || 'item').replace(/^./, c => c.toUpperCase()), p = progressOf(item), state = item.done ? 'finished' : (item.stage || item.status || '').toLowerCase();
   const place = item.venue || item.institution ? ` for ${item.venue || item.institution}` : item.location ? `, ${item.location}` : '', when = item.done ? '' : dueWords(item).replace(/^./, c => c.toLowerCase()) || (item.approx ? `expected ${monthName(item.approx)}` : '');
-  return `${[`${noun}${place}`, state && (item.type === 'conference' ? `proposal ${state}` : state), when, p && `${p.done} of ${count(p.total, 'step', 'steps')} done${item.parts?.length ? ' in all' : ''}`].filter(Boolean).join(', ')}.`;
+  return `${[`${noun}${place}`, state && (item.type === 'conference' ? `proposal ${state}` : state), when, p && `${p.done} of ${count(p.total, 'step', 'steps')} done${item.parts?.length ? ' in all' : ''} (${itemPercent(item)}%)`].filter(Boolean).join(', ')}.`;
 }

@@ -1,10 +1,10 @@
 // Lets the site open without internet. It stores only the site's own code,
 // never your data, and always prefers the newest version when online.
-const CACHE = 'acdash-code-v12';
+const CACHE = 'acdash-code-v13';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'css/tokens.css', 'css/app.css',
-  'js/app.js', 'js/articles.js', 'js/calendar.js', 'js/cheer.js', 'js/conferences.js', 'js/connect.js', 'js/course.js', 'js/data.js', 'js/dates.js', 'js/dissertation.js', 'js/everything.js', 'js/exams.js', 'js/fields.js', 'js/github.js', 'js/guide.js', 'js/home.js', 'js/itempage.js', 'js/local.js', 'js/merge.js', 'js/model.js', 'js/more.js', 'js/opportunities.js', 'js/pages.js', 'js/plan.js', 'js/search.js', 'js/settings.js', 'js/starters.js', 'js/steps.js', 'js/store.js', 'js/tabs.js', 'js/teaching.js', 'js/timeline.js', 'js/timer.js', 'js/todo.js', 'js/ui.js', 'js/vault.js', 'js/wave.js', 'js/winpage.js', 'js/wins.js', 'js/words.js', 'js/zotero.js',
+  'js/app.js', 'js/articles.js', 'js/calendar.js', 'js/cheer.js', 'js/conferences.js', 'js/connect.js', 'js/course.js', 'js/data.js', 'js/dates.js', 'js/dissertation.js', 'js/everything.js', 'js/exams.js', 'js/fields.js', 'js/github.js', 'js/guide.js', 'js/home.js', 'js/itempage.js', 'js/local.js', 'js/merge.js', 'js/model.js', 'js/more.js', 'js/opportunities.js', 'js/pages.js', 'js/plan.js', 'js/search.js', 'js/settings.js', 'js/starters.js', 'js/steps.js', 'js/store.js', 'js/tabs.js', 'js/teaching.js', 'js/timeline.js', 'js/timer.js', 'js/timeup.js', 'js/todo.js', 'js/ui.js', 'js/vault.js', 'js/wave.js', 'js/winpage.js', 'js/wins.js', 'js/words.js', 'js/zotero.js',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 self.addEventListener('install', e => {

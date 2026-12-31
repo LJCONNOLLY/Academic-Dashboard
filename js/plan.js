@@ -20,7 +20,25 @@ export const currentPart = item => partsOf(item).find(p => !partDone(p)) || part
 export const currentStep = item => (item.done ? null : currentPart(item).steps.find(s => !s.done) || null);
 // Old "Next step" text is only used until the item has a step to show.
 // How much of a step is done, counted from its substeps.
-export const share = s => (s?.subs?.length ? s.subs.filter(x => x.done).length / s.subs.length : 0);
+// A writing step is drafted, edited, and finalized before it is finished. Its substeps belong to the draft.
+export const STAGE_NAMES = ['Draft', 'Edit', 'Finalize'];
+export function staged(s) {
+  if (s?.stages) return s.stages === 'yes';
+  const text = s?.text || '';
+  return (/^write\b/i.test(text) && !/\b(draft|one|timed)\b/i.test(text)) || (/\bchapter$/i.test(text) && !/^(outline|revise|edit|plan|read|send|submit)\b/i.test(text));
+}
+export const stageOf = s => Math.min(2, Math.max(0, Number(s?.stage) || 0));
+const subShare = s => (s?.subs?.length ? s.subs.filter(x => x.done).length / s.subs.length : 0);
+export const share = s => (staged(s) ? (stageOf(s) || subShare(s)) / 3 : subShare(s));
+// A first guess at how long to sit down for, from 5 to 30 minutes.
+export function suggested(s) {
+  const text = s?.text || '';
+  if (staged(s)) return [30, 25, 20][stageOf(s)];
+  if (/^(send|submit|ask|save|confirm|hand|post|email|call|register)\b/i.test(text)) return 5;
+  if (/^(find|get|check|mark|list|format|choose|look)\b/i.test(text)) return 10;
+  if (/^(write|draft|revise|edit)\b|\bchanges\b/i.test(text)) return 30;
+  return /^(read|reread|outline|make|sort|collect|gather|set|turn|prepare|test|count|do)\b/i.test(text) ? 20 : 15;
+}
 export const nextText = item => { const s = currentStep(item); return s ? s.text : stepsOf(item).length ? '' : item.nextStep || ''; };
 export const nextLine = item => (!item.done && nextText(item) ? `Next: ${nextText(item)}` : '');
 

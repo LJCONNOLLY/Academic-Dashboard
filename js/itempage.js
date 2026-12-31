@@ -17,9 +17,9 @@ export function itemPage(tab, file, item, { extra = [] } = {}) {
   // Checklists are part of the steps. An old "Next step" note only shows if there is one.
   const cards = () => schema.sections.map(sec => [sec, sec.fields.filter(f => f.key !== 'checks' && (f.key !== 'nextStep' || item.nextStep))]).filter(([, f]) => f.length)
     .map(([sec, list]) => h('section', { class: 'card' }, h('h2', {}, sec.title), h('div', { class: 'fields' }, list.map(f => field(file, item, f)))));
-  const top = [panel(titleOf(item), hasSteps ? overviewOf(item) : null, hasSteps && waveBar(`item-${item.id}`, itemPercent(item), { label: titleOf(item), tone: 'clay' }))];
+  const top = [panel(titleOf(item), hasSteps ? overviewOf(item) : null, hasSteps && (item.done || !stepsOf(item).length) && waveBar(`item-${item.id}`, itemPercent(item), { label: titleOf(item), tone: 'clay' }))];
   if (!hasSteps) return [...top, manage(!schema.plain), gaps, ...extra, ...cards()].filter(Boolean);
   const atOnce = item.done || !stepsOf(item).length;
-  return [...top, passed(file, item), atOnce && h('div', { class: 'row' }, finish()), stepsCard(file, item, schema.stepsTitle, false),
+  return [...top, passed(file, item), atOnce && h('div', { class: 'row' }, finish()), stepsCard(file, item, schema.stepsTitle || '', false),
     ...closed(item.id, missing.length ? `Details (${missing.length} missing)` : 'Details', () => [manage(!atOnce), gaps, ...cards(), ...extra])].filter(Boolean);
 }

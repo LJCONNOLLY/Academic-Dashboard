@@ -62,7 +62,7 @@ function log(tab, sessions) {
     card('Writing log', h('p', {}, h('strong', {}, 'Last 7 days: '), `${num(sum('minutes'))} minutes, ${num(sum('words'))} words, ${week.length} ${week.length === 1 ? 'session' : 'sessions'}`),
       byHand ? sessionForm(tab.file, '', () => { byHand = false; }, 'hand') : button('Add a session by hand', () => { byHand = true; redraw(); document.getElementById('qa-hand-minutes')?.focus(); }, { name: 'plus', 'data-keep': 'by-hand' }),
       list.length ? h('ul', { class: 'tasks' }, list.map(s => h('li', { class: 'task' }, h('div', { class: 'grow' }, h('a', { class: 'title', href: linkTo(tab, s), 'data-keep': `a-${s.id}` }, formatDate(s.date) || 'No date'),
-        h('p', { class: 'small' }, `${num(s.minutes)} minutes${s.words === '' || s.words === undefined ? '' : `, ${num(s.words)} words`}`), s.note && h('p', { class: 'small' }, s.note)),
+        h('p', { class: 'small' }, `${num(s.minutes)} minutes${s.words === '' || s.words === undefined ? '' : `, ${num(s.words)} words`}`), (s.about || s.note) && h('p', { class: 'small' }, [s.about, s.note].filter(Boolean).join(': '))),
       h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Delete the session from ${formatDate(s.date)}`, onclick: () => removeWithUndo(tab.file, s) }, icon('trash'))))) : h('p', { class: 'empty' }, 'No sessions yet.'),
       sessions.length > 10 && button(showAll ? 'Show the latest 10' : `Show all ${sessions.length}`, () => { showAll = !showAll; redraw(); }, { 'data-keep': 'show-all' })),
   ];

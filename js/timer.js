@@ -9,15 +9,19 @@ let t = local.get(KEY); // { what, ref, minutes, endAt, left, state: running, pa
 const keep = next => { t = next; if (t) local.set(KEY, t); else local.remove(KEY); store.emit('change', { source: 'action' }); };
 const left = () => (t.state === 'running' ? Math.max(0, t.endAt - Date.now()) : t.left);
 const clockText = ms => { const s = Math.ceil(ms / 1000); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
-const finish = () => { const spent = Math.max(1, Math.round((t.minutes * 60000 - left()) / 60000)); keep({ ...t, state: 'finished', spent }); };
+const finish = () => { const spent = Math.max(1, Math.round((t.minutes * 60000 - left()) / 60000)); keep({ ...t, state: 'finished', spent }); if (t.work) workDone?.(t); };
 
 export const timerFor = (what, ref) => (t && t.what === what && (ref === undefined || t.ref === ref) ? t : null);
 export const clearTimer = () => keep(null);
-export const startTimer = (what, minutes, note = '') => keep({ what, minutes, note, endAt: Date.now() + minutes * 60000, state: 'running' });
+export const otherTimer = what => !!t && t.what !== what;
+// work: { file, id, step, from }, the step this time is for and the page it was started on.
+export const startTimer = (what, minutes, note = '', work) => keep({ what, minutes, note, work, startedAt: Date.now(), endAt: Date.now() + minutes * 60000, state: 'running' });
+let workDone;
+export const onWorkDone = run => { workDone = run; };
 
 setInterval(() => {
-  if (t?.state !== 'running') return;
-  if (left() <= 0) { const what = t.what; finish(); toast(what === 'writing' ? 'Time is up. Add your writing session to the log.' : 'Time is up. Add your practice to the question.'); return; }
+  if (t?.state !== 'running' || !store.loaded) return;
+  if (left() <= 0) { const { what, work } = t; finish(); if (!work) toast(what === 'writing' ? 'Time is up. Add your writing session to the log.' : 'Time is up. Add your practice to the question.'); return; }
   for (const el of document.querySelectorAll('.clock')) el.textContent = clockText(left());
 }, 500);
 

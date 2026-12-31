@@ -1,6 +1,6 @@
 // Run with: node tests/study-tabs.cjs [folder for screenshots]. All data is invented. The clock is set to January 20, 2027.
 const { chromium } = require('playwright'); const assert = require('assert');
-const { serve, FakeGitHub, connect, saved, reveal, count } = require('./helpers.cjs');
+const { serve, FakeGitHub, connect, saved, reveal, count, percent } = require('./helpers.cjs');
 const shots = process.argv[2]; let ok = 0; const pass = m => { ok++; console.log('ok  ' + m); };
 const b1 = { createdAt: '1', updatedAt: '1', done: false }, step = (id, text, done, due = '') => ({ id, text, done, due });
 const sample = () => new FakeGitHub({
@@ -38,7 +38,7 @@ const CSV = '\uFEFF"Key","Item Type","Publication Year","Author","Title","Url","
 
   const groups = [
     async () => { const gh = sample(), p = await device(gh), q = await device(gh); await go(p, 'articles--a1'); await go(q, 'articles--a1'); // steps and the bar
-      const now = x => x.locator('.panel [role=progressbar]').getAttribute('aria-valuenow');
+      const now = x => percent(x, '').then(String);
       assert.equal(await count(p), '0 of 4 steps done'); assert.equal(await p.locator('.step').count(), 4); await p.getByLabel('Complete: Read about spouts').click(); assert.equal(await count(p), '1 of 4 steps done'); assert.equal(await now(p), '25');
       assert.equal(await p.locator('.step-done').count(), 1); assert.ok((await p.locator('.step-now').innerText()).includes('Draft the lid section')); await p.locator('#toast', { hasText: 'Next: Draft the lid section' }).waitFor(); pass('checking a step moves the bar and shows the next one right away');
       await saved(p); await q.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await q.getByText('1 of 4 steps done').waitFor(); assert.equal(one(gh, 'publications', 'a1').steps[0].done, true); await saved(p); pass('it saves, and the bar moves on a second device');

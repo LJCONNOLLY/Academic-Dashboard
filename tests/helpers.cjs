@@ -68,7 +68,7 @@ exports.menu = async (page, name) => {
 };
 // "3 of 9 steps" on a project page, and the percent on a bar.
 exports.count = async page => (await page.locator('main').innerText()).match(/\d+ of \d+ steps? done/)?.[0];
-exports.percent = (page, name) => page.getByRole('progressbar', { name, exact: true }).getAttribute('aria-valuenow').then(Number);
+exports.percent = async (page, name) => { const bar = page.getByRole('progressbar', { name, exact: true }); return Number(await bar.count() ? await bar.getAttribute('aria-valuenow') : (await page.locator('main').innerText()).match(/\((\d+)%\)/)?.[1]); };
 // Pages keep most things closed. This opens Details and the other sections.
 exports.reveal = async page => {
   await page.waitForSelector('main h1');

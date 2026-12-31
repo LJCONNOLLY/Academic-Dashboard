@@ -11,8 +11,10 @@ export const guide = () => [
   card('Every day', steps(
     ['Open this site and type your password. Each browser stays signed in, so you only do this once per device. Bookmark it.'],
     [b('Home'), ' shows one bar for each part of your work. The more you finish, the more it fills. Choose a bar to open that page.'],
-    ['The blue row says ', b('Do this next'), '. When it is finished, check its box. The bar moves and the next step turns blue.'],
-    ['Hard to begin? Choose ', b('Start 25 minutes'), ' under the steps. When time is up, you can add it to your writing log.'],
+    ['Each page is a trail of steps. The blue box is what to do next. When it is finished, check its circle and the trail moves on.'],
+    ['Hard to begin? Pick a number of minutes and push the big button. When time is up, those minutes are already saved as a win.'],
+    ['Then write one messy line about what you got done, and say where the step is now. Your line waits for you in the white ', b('Last time'), ' box, and you can change it.'],
+    ['Writing steps go through ', b('Draft'), ', ', b('Edit'), ', and ', b('Finalize'), ' before they are checked off. You can turn that on or off for any step.'],
     ['Everything else is behind the ', b('Menu'), ' button: your calendar, to-do list, wins, search, and other pages.'],
     ['Look at the bottom of any page. ', b('Saved'), ' means it is safe. ', b('Saving'), ' means wait a moment.'])),
   card('Add, finish, and delete', list(
@@ -22,7 +24,7 @@ export const guide = () => [
   card('Steps, substeps, and the bars', list(
     ['Each step counts once, and substeps count as part of their step. A loose task on a page counts as one step.'],
     [to('todo', 'To-do list'), ' shows every project. Choose ', b('Show steps'), ' to open one as a checklist.'],
-    ['Choose ', b('Substep'), ' to break the next step into smaller pieces. Finish them all and the step checks itself. For any other step, use ', b('Edit steps'), '.'],
+    ['Choose ', b('Substep'), ' to break the next step into smaller pieces. Finish them all and the step checks itself, unless it is a writing step that still needs editing. For any other step, use ', b('Edit steps'), '.'],
     ['Choose ', b('Edit steps'), ' to change the words, dates, or order.'],
     ['For a long project, add named parts in ', b('Edit steps'), ', such as "Prospectus" or "Chapter 1." You see one part at a time, and the next one opens when you finish.'],
     ['When a page has several projects, open one, choose Details, then ', b('Show this first'), ' to put it at the top.'],

@@ -4,7 +4,7 @@ import { store } from './store.js';
 import { tabFor } from './tabs.js';
 import { STAGES, CHAPTER, EDITING, JOB, PROPOSAL, SCHEMA, WIN_AREAS, stepsOf, titleOf } from './model.js';
 import { todayISO } from './dates.js';
-import { partsOf, partDone } from './plan.js';
+import { partsOf, partDone, staged, stageOf } from './plan.js';
 import { toast } from './ui.js';
 import { cheer } from './cheer.js';
 
@@ -50,6 +50,7 @@ export function achieved(item) {
   if (!item || item.deletedAt || QUIET.has(item.type)) return out;
   const name = titleOf(item), steps = SCHEMA[item.type]?.noSteps ? [] : stepsOf(item), all = steps.length > 0 && steps.every(s => s.done);
   for (const s of steps) if (s.done) out[`step-${s.id}`] = { title: s.text ? `${s.text} (${name})` : `A step of ${name}`, size: SMALL };
+  for (const s of steps) if (staged(s) && s.text) ['Drafted', 'Edited'].slice(0, stageOf(s)).forEach((word, i) => { out[`${i ? 'edit' : 'draft'}-${s.id}`] = { title: `${word}: ${s.text} (${name})`, size: SMALL }; });
   if (all) out.steps = { title: `Finished every step: ${name}`, size: STEP };
   if (!SCHEMA[item.type]?.noSteps) for (const p of partsOf(item)) if (p.id && partDone(p)) out[`part-${p.id}`] = { title: `Finished ${p.name}: ${name}`, size: STEP };
   const up = STEPS_UP[item.type];

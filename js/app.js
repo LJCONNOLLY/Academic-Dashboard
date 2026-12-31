@@ -22,6 +22,7 @@ import * as pages from './pages.js';
 import { center, jobs, ideas, ideaPage, custom } from './more.js';
 import { settings } from './settings.js';
 import { search } from './search.js';
+import { timeUp, backTo, skip, ROUTE } from './timeup.js';
 import { guide } from './guide.js';
 import { connectScreen } from './connect.js';
 
@@ -37,10 +38,10 @@ const EXTRA = [
 ];
 const TODO = { id: 'todo', name: 'To-do list', icon: 'check' };
 const SEARCH = { id: 'search', name: 'Search', icon: 'search' };
-const OTHER = [TODO, ...EXTRA, SEARCH];
+const OTHER = [TODO, ...EXTRA, SEARCH, { id: ROUTE, name: 'Time is up' }];
 // Extra cards on the pages of some kinds of items.
 const EXTRAS = { repeat: repeatPage, project: projectPage, practice: practicePage, idea: ideaPage };
-const BUILT = { home, calendar, wins: winsPage, teaching, course, dissertation, exams, articles, conferences, opportunities, center, jobs, ideas, custom, everything, todo, guide, trash: pages.trash, 'site-settings': settings, search: () => search(query) };
+const BUILT = { home, calendar, wins: winsPage, teaching, course, dissertation, exams, articles, conferences, opportunities, center, jobs, ideas, custom, everything, todo, guide, [ROUTE]: timeUp, trash: pages.trash, 'site-settings': settings, search: () => search(query) };
 
 let backLink, searchRow, nav, main, statusBox, banner, menuBtn, frame, shownPage, shownDay;
 
@@ -198,6 +199,8 @@ function drawPage() {
   backLink.className = up ? 'back' : 'back-home';
   backLink.href = `#${up ? up.id : first}`;
   backLink.textContent = up ? 'Back' : 'Back home';
+  backLink.onclick = null;
+  if (id === ROUTE) { backLink.href = backTo(); backLink.textContent = 'Skip for now'; backLink.onclick = skip; }
   if (up) backLink.setAttribute('aria-label', `Back to ${up.name}`); else backLink.removeAttribute('aria-label');
   searchRow.hidden = id !== 'search';
   document.title = `${(tab || OTHER.find(t => t.id === id)).name} | Dashboard 2027`;

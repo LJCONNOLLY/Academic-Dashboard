@@ -26,6 +26,27 @@ export function wavy(el, { fill = '#FFFFFF', line = 2.5, seed = 1, ...o } = {}) 
   return follow(el, (w, high) => path.setAttribute('d', shape(w, high, { seed: number(seed), ...o })));
 }
 
+/* ---- The trail: a path through every step, walked as far as you have come ---- */
+const walked = new Map();
+export function trail(list, key, reached) {
+  const back = [19, 14, 14].map((width, i) => s('path', { fill: 'none', stroke: [INK, '#FFFFFF', '#D9B5A0'][i], 'stroke-width': width, 'stroke-linecap': 'round', ...(i === 2 ? { class: 'trail-walked' } : {}) }));
+  list.prepend(s('svg', { class: 'wave', 'aria-hidden': 'true', focusable: 'false' }, back));
+  let first = true;
+  return follow(list, () => {
+    const top = list.getBoundingClientRect(), at = [...list.querySelectorAll('.stone')].map(e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2 - top.x, r.y + r.height / 2 - top.y]; });
+    const line = p => p.map((q, i) => { if (!i) return `M${q}`; const b = p[i - 1], m = (b[1] + q[1]) / 2; return `C${b[0]} ${m} ${q[0]} ${m} ${q}`; }).join('');
+    const go = n => { back[2].setAttribute('d', line(at.slice(0, Math.max(1, n + 1)))); return back[2].getTotalLength(); };
+    if (!at.length) return;
+    back[0].setAttribute('d', line(at)); back[1].setAttribute('d', line(at));
+    const now = Math.min(reached, at.length - 1), was = Math.min(walked.get(key) ?? now, now), from = go(was), to = go(now);
+    walked.set(key, now);
+    back[2].style.opacity = now > 0 ? 1 : 0;
+    if (!first || was === now) { back[2].style.strokeDasharray = 'none'; first = false; return; }
+    first = false; back[2].style.strokeDasharray = `${from} 9999`;
+    requestAnimationFrame(() => requestAnimationFrame(() => { back[2].style.strokeDasharray = `${to} 9999`; }));
+  });
+}
+
 /* ---- A progress bar: one wavy shape, filled up to the percent ---- */
 const was = new Map(); // where each bar stood, so it can slide from there
 let count = 0;
