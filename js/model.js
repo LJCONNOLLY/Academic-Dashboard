@@ -116,6 +116,16 @@ Object.assign(SCHEMA, {
     { title: 'Practice so far', fields: [{ key: 'attempts', type: 'list', noun: 'attempt', columns: [{ key: 'date', label: 'Date', type: 'date' }, { key: 'minutes', label: 'Minutes', type: 'number' }, { key: 'text', label: 'How it went' }] }] }] },
 });
 
+/* ---- Wins ---- */
+export const WIN_AREAS = [['writing', 'Writing'], ['talks', 'Conferences and talks'], ['exams', 'Exams and dissertation'], ['teaching', 'Teaching and service'], ['other', 'Everything else']];
+export const AREA_COLORS = { writing: '#B5674F', talks: '#7F9A80', exams: '#C9A096', teaching: '#E3AE92', other: '#D6B073' };
+export const WIN_SIZES = [['1', 'Small win'], ['2', 'Step'], ['3', 'Milestone']];
+const AREA_FIELD = { key: 'area', label: 'Type', type: 'select', options: WIN_AREAS };
+Object.assign(SCHEMA, {
+  win: { noun: 'win', noSteps: true, plain: true, sections: [{ title: 'Win', fields: [{ ...TITLE, label: 'What you did' }, { key: 'date', label: 'Date', type: 'date' }, AREA_FIELD, { key: 'size', label: 'Size', type: 'select', options: WIN_SIZES }, COMMON[3]] }] },
+  winButton: { noun: 'everyday button', noSteps: true, plain: true, sections: [{ title: 'Everyday button', fields: [{ ...TITLE, label: 'Name' }, AREA_FIELD] }] },
+});
+
 export const titleOf = item => item.title || item.name || (item.type === 'session' ? `Writing session, ${formatDate(item.date) || 'no date'}` : item.type === 'courseInfo' ? 'Course details' : 'Untitled');
 
 /* ---- Steps: the list of everything an item needs before it is finished ---- */
@@ -174,7 +184,7 @@ function rawDates(item, full, today) {
       return [...(!item.status && isDate(item.start) ? [{ date: item.start, what: 'Recording', kind: 'event', committed: true }] : []), ...due({ what: 'Release' })];
     }
     case 'job': return ['', undefined, 'Preparing'].includes(item.status) ? due({ what: 'Application due', committed: item.status === 'Preparing' }) : [];
-    case 'idea': case 'note': case 'link': return [];
+    case 'idea': case 'note': case 'link': case 'win': case 'winButton': return [];
     default: return due();
   }
 }

@@ -5,6 +5,7 @@ import { visibleTabs, allTabs } from './tabs.js';
 import { upcomingCounts, findAnywhere } from './model.js';
 import { itemPage } from './fields.js';
 import { home } from './home.js';
+import { winsPage } from './winpage.js';
 import { articles } from './articles.js';
 import { conferences } from './conferences.js';
 import { calendar } from './calendar.js';
@@ -36,7 +37,7 @@ const EXTRA = [
 const OTHER = [...EXTRA, { id: 'search', name: 'Search' }];
 // Extra cards on the pages of some kinds of items.
 const EXTRAS = { repeat: repeatPage, project: projectPage, practice: practicePage, idea: ideaPage };
-const BUILT = { home, calendar, teaching, course, dissertation, exams, articles, conferences, opportunities, center, jobs, ideas, custom, guide, trash: pages.trash, 'site-settings': settings, search: () => search(query) };
+const BUILT = { home, calendar, wins: winsPage, teaching, course, dissertation, exams, articles, conferences, opportunities, center, jobs, ideas, custom, guide, trash: pages.trash, 'site-settings': settings, search: () => search(query) };
 
 let nav, main, statusBox, banner, menuBtn, frame, shownPage, shownDay;
 

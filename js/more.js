@@ -1,13 +1,14 @@
 // The center and its podcast, the job market, ideas, and tabs made in Settings.
 import { store } from './store.js';
 import { h, button, card, panel, toast, safeLink } from './ui.js';
+import { change } from './wins.js';
 import { formatDate, isDate } from './dates.js';
 import { EDITING, JOB, JOB_CLOSED, movedTo, titleOf } from './model.js';
 import { linkTo, listCard, itemRow, tag, dayTag, dueText, byDue, taskCard } from './fields.js';
-import { allTabs, tabFor, visibleTabs } from './tabs.js';
+import { allTabs, tabFor, visibleTabs, NO_TASKS } from './tabs.js';
 
 const pairs = list => list.map(o => (Array.isArray(o) ? o : [o, o]));
-const pick = (tab, item, options, label) => h('div', { class: 'decision' }, h('select', { 'data-keep': `st-${item.id}`, 'aria-label': `${label}: ${titleOf(item)}`, onchange: e => store.update(tab.file, item.id, { status: e.target.value }) },
+const pick = (tab, item, options, label) => h('div', { class: 'decision' }, h('select', { 'data-keep': `st-${item.id}`, 'aria-label': `${label}: ${titleOf(item)}`, onchange: e => change(tab.file, item, { status: e.target.value }) },
   pairs(options).map(([v, l]) => h('option', { value: v, selected: v === (item.status || '') }, l))));
 const openFirst = (a, b) => !!a.done - !!b.done || byDue(a, b);
 
@@ -61,7 +62,7 @@ export function ideaPage(file, idea) {
 }
 let lastTab = '', show = '';
 export function ideas(tab) {
-  const places = visibleTabs().filter(t => !['calendar', 'ideas'].includes(t.kind)), all = store.items(tab.file).filter(i => i.type === 'idea').sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  const places = visibleTabs().filter(t => !NO_TASKS.has(t.kind) && t.kind !== 'ideas'), all = store.items(tab.file).filter(i => i.type === 'idea').sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   const nameOf = i => allTabs().find(t => t.id === i.forTab)?.name || 'Home';
   const text = h('textarea', { id: 'qa-idea', 'data-keep': 'qa-idea', rows: 3, required: true, maxlength: 5000, onkeydown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.target.form.requestSubmit(); } } });
   const where = h('select', { id: 'qa-idea-tab', 'data-keep': 'idea-tab', onchange: e => { lastTab = e.target.value; } }, places.map(t => h('option', { value: t.id, selected: t.id === lastTab }, t.name)));

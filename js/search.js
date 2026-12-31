@@ -9,7 +9,7 @@ import { allTabs, tabFor } from './tabs.js';
 const MOST = 60;
 // Ignores capitals and accents, and keeps the length the same so matches can be marked.
 export const fold = x => x.replace(/[^\x00-\x7f]/g, c => c.normalize('NFD')[0]).toLowerCase();
-const SKIP = new Set(['id', 'type', 'createdAt', 'updatedAt', 'tab', 'forTab', 'movedTo', 'fromCall', 'fromProject', 'fromIdea', 'list', 'zoteroKey', 'file', 'icon', 'kind', 'group', 'print']);
+const SKIP = new Set(['id', 'type', 'createdAt', 'updatedAt', 'tab', 'forTab', 'movedTo', 'fromCall', 'fromProject', 'fromIdea', 'list', 'zoteroKey', 'file', 'icon', 'kind', 'group', 'print', 'area', 'size']);
 function texts(value, key = '') {
   if (SKIP.has(key)) return [];
   if (Array.isArray(value)) return value.flatMap(v => texts(v));

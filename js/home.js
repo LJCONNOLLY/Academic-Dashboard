@@ -2,13 +2,14 @@ import { store } from './store.js';
 import { h, s, icon, button, card, toast } from './ui.js';
 import { scene } from './scene.js';
 import { todayISO, hourNow, formatLong, formatDate, daysBetween, addDays } from './dates.js';
-import { visibleTabs, tabFor as tabOf } from './tabs.js';
+import { visibleTabs, tabFor as tabOf, NO_TASKS } from './tabs.js';
 import { allDates, upcoming, overdue, crunches, possibleCrunches, allNeeds, stepsOf, titleOf, monthName, tabOfKind } from './model.js';
 import { linkTo, tag, dayTag, priorities, togglePriority, taskCard, dueText } from './fields.js';
 import { calendarEvents, siteDates, feedNotices } from './calendar.js';
 import { folder } from './folders.js';
+import { winsCard } from './winpage.js';
 
-const NOT_WORK = new Set(['home', 'calendar']);
+const NOT_WORK = new Set(['home', 'calendar', 'wins']);
 const span = d => (d.end && d.end !== d.date ? `${formatDate(d.date)} to ${formatDate(d.end)}` : formatDate(d.date));
 
 function dateRow(d) {
@@ -23,7 +24,7 @@ function dateRow(d) {
 function quickAdd() {
   const title = h('input', { id: 'qa-title', required: true, autocomplete: 'off', 'data-keep': 'qa-title', maxlength: 500 });
   const due = h('input', { id: 'qa-due', type: 'date', value: picked || '', 'data-keep': 'qa-due' });
-  const where = h('select', { id: 'qa-tab', 'data-keep': 'qa-tab' }, visibleTabs().filter(t => t.kind !== 'calendar').map(t => h('option', { value: t.id }, t.name)));
+  const where = h('select', { id: 'qa-tab', 'data-keep': 'qa-tab' }, visibleTabs().filter(t => !NO_TASKS.has(t.kind)).map(t => h('option', { value: t.id }, t.name)));
   return h('form', {
     class: 'quick', 'aria-label': 'Quick add', onsubmit: e => {
       e.preventDefault();
@@ -105,6 +106,7 @@ export function home(tab) {
     h('header', { class: 'panel hero' }, scene(),
       h('div', {}, h('h1', { tabindex: '-1' }, hello), h('p', {}, `Today is ${formatLong(today)}.`),
         next.length > 0 && h('p', { class: 'next-up' }, 'Next up ', [...new Set(next.map(d => d.date))].slice(0, 3).map(d => h('span', {}, formatDate(d, { month: 'short', day: 'numeric' })))))),
+    visibleTabs().filter(t => t.kind === 'wins').map(t => winsCard(t, today)),
     h('div', { class: 'home-grid' },
       h('div', { class: 'home-main' },
         weekCard(today),

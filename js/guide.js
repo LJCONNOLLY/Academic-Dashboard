@@ -22,6 +22,13 @@ export const guide = () => [
     ['Open an item and list everything it needs under ', b('Steps to finish'), '. Press Enter for the next step.'],
     ['Check a step and the bar moves. Use the up arrow to change the order.'],
     ['A step can have its own date. Those dates show on the Calendar only, so Home stays calm.'])),
+  card('Wins and your timeline', list(
+    ['On ', b('Home'), ' or ', to('wins', 'Wins'), ', tap an everyday button such as ', b('Wrote'), ' to log it. Each win adds a layer of rock to your year.'],
+    ['For anything else, type what you did and choose ', b('Small win'), ', ', b('Step'), ', or ', b('Milestone'), '. Milestones become clay pots.'],
+    ['Finishing a step, a task, or an article stage logs itself. If you uncheck it, the win goes away.'],
+    ['Dashed pots are your real dates ahead. Choose any pot to see what it is.'],
+    ['On the Wins tab, ', b('Change these buttons'), ' lets you rename, add, reorder, or delete the everyday buttons.'],
+    ['Nothing counts missed days. Tapping ', b('Undo'), ' right after logging removes it.'])),
   card('What the tags mean', list(
     [b('Needs date'), ' and ', b('Needs info'), ' mark something missing. They go away when you fill it in. Home lists all of them under Missing details.'],
     ['Something you typed under ', b('Still needs'), ' stays until you clear that box.'],

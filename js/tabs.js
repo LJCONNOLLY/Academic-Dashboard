@@ -5,6 +5,7 @@ import { store } from './store.js';
 const FALLBACK = [
   ['home', 'Home', 'Overview', 'home', null],
   ['calendar', 'Calendar', 'Overview', 'calendar', null],
+  ['wins', 'Wins', 'Overview', 'pot', 'wins'],
   ['teaching', 'Teaching', 'Courses', 'video', 'teaching'],
   ['course', 'Course', 'Courses', 'chat', 'course'],
   ['dissertation', 'Dissertation', 'Research', 'book', 'dissertation'],
@@ -17,9 +18,13 @@ const FALLBACK = [
   ['ideas', 'Ideas', 'Capture', 'bulb', 'ideas'],
 ].map(([kind, name, group, icon, file], order) => ({ id: kind, type: 'tab', kind, name, group, icon, file, order }));
 
+// Added to menus that were saved before the Wins tab existed, right after Calendar.
+const WINS = { ...FALLBACK.find(t => t.id === 'wins'), order: 1.5 };
+export const NO_TASKS = new Set(['calendar', 'wins']);
+
 export function allTabs() {
   const saved = store.items('settings').filter(i => i.type === 'tab');
-  return (saved.length ? saved : FALLBACK).slice().sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+  return (!saved.length ? FALLBACK : saved.some(t => t.kind === 'wins') ? saved : [...saved, WINS]).slice().sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
 }
 export const visibleTabs = () => allTabs().filter(t => !t.hidden);
 
@@ -27,6 +32,7 @@ export const visibleTabs = () => allTabs().filter(t => !t.hidden);
 // The first change also saves the generic tabs, if none were saved yet.
 const change = work => store.batch(() => {
   if (!store.items('settings').some(i => i.type === 'tab')) FALLBACK.forEach(t => store.add('settings', t));
+  else if (!store.items('settings').some(i => i.type === 'tab' && i.kind === 'wins')) store.add('settings', WINS);
   work();
 });
 export const editTab = (id, patch) => change(() => store.update('settings', id, patch));

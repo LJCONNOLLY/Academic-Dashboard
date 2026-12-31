@@ -18,7 +18,7 @@ const back = p => p.locator('.nav a').first().click();
     p.on('console', m => { if (/Content Security|Refused/.test(m.text())) errors.push(m.text()); });
     return p;
   };
-  const add = async (p, t, due) => { await p.fill('#qa-title', t); if (due) await p.fill('#qa-due', due); await p.locator('.quick button').first().click(); };
+  const add = async (p, t, due) => { await p.fill('#qa-title', t); if (due) await p.fill('#qa-due', due); await p.locator('.week-card .quick button').first().click(); };
   const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
   const groups = [async () => { // Connect
@@ -84,7 +84,7 @@ const back = p => p.locator('.nav a').first().click();
     await p.getByRole('button', { name: 'Show tab names' }).click();
     const m = await device(gh, { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true }); await m.goto(site.url);
     await connect(m, site.url); await m.waitForSelector('.task');
-    for (const q of [p, m]) assert.equal(await q.locator('.nav a').count(), 15, 'every tab is in the menu');
+    for (const q of [p, m]) assert.equal(await q.locator('.nav a').count(), 16, 'every tab is in the menu');
     for (const q of [p, m]) assert.ok(!(await q.innerText('body')).includes('[object'));
     for (const q of [p, m]) for (const id of await q.$$eval('.nav a', a => a.map(x => x.getAttribute('href')))) {
       await q.goto(site.url + id); await q.waitForTimeout(60);

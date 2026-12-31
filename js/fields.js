@@ -1,7 +1,8 @@
 // Edit fields that save by themselves, and the page for a single item.
 import { store } from './store.js';
 import { h, icon, button, card, panel, toast, safeLink } from './ui.js';
-import { allTabs, tabFor } from './tabs.js';
+import { allTabs, tabFor, NO_TASKS } from './tabs.js';
+import { change, takeBack } from './wins.js';
 import { formatDate, isDate, daysLabel, daysBetween, todayISO } from './dates.js';
 import { SCHEMA, titleOf, needs, isMonth, monthName, stepsOf, progressOf } from './model.js';
 import { STARTERS } from './starters.js';
@@ -10,7 +11,9 @@ export const linkTo = (tab, item) => `#${tab?.id || 'home'}${item ? '--' + item.
 
 export function removeWithUndo(file, item) {
   store.remove(file, item.id);
-  toast('Moved to Trash.', { label: 'Undo', run: () => store.restore(file, item.id) });
+  // A deleted writing session takes its win with it.
+  const back = item.type === 'session' && takeBack(item, 'session');
+  toast('Moved to Trash.', { label: 'Undo', run: () => { store.restore(file, item.id); back?.(); } });
 }
 
 /* ---- Tags: always words, sometimes with an icon ---- */
@@ -35,7 +38,7 @@ function control(f, value, save, id, keep, onEnter) {
   }
   if (f.type === 'tab') {
     return h('select', { ...base, onchange: e => save(e.target.value, false) },
-      allTabs().filter(t => t.kind !== 'calendar').map(t => h('option', { value: t.id, selected: t.id === (value || 'home') }, t.name)));
+      allTabs().filter(t => !NO_TASKS.has(t.kind)).map(t => h('option', { value: t.id, selected: t.id === (value || 'home') }, t.name)));
   }
   if (f.type === 'area') {
     const t = h('textarea', { ...base, rows: f.rows || 3, value: value ?? '', oninput: e => { save(e.target.value, true); grow(e.target); } });
@@ -82,14 +85,14 @@ function grow(t) { t.style.height = 'auto'; t.style.height = `${t.scrollHeight +
 // Marking a reading "Read" and completing it are the same thing.
 const patchFor = (item, key, v) => (item.type === 'reading' && key === 'status' ? { status: v, done: v === 'Read' } : { [key]: v });
 export function setDone(file, item, done) {
-  store.update(file, item.id, item.type === 'reading' ? { done, status: done ? 'Read' : '' } : { done });
+  change(file, item, item.type === 'reading' ? { done, status: done ? 'Read' : '' } : { done });
 }
 
 export function field(file, item, f) {
   if (f.type === 'list') return listField(file, item, f);
   const id = `f-${f.key}`;
   const hint = f.hint && h('p', { class: 'small', id: `${id}-hint` }, f.hint);
-  const c = control(f, item[f.key], (v, quiet) => store.update(file, item.id, patchFor(item, f.key, v), { quiet }), id, `${item.id}-${f.key}`);
+  const c = control(f, item[f.key], (v, quiet) => (quiet ? store.update(file, item.id, patchFor(item, f.key, v), { quiet }) : change(file, item, patchFor(item, f.key, v))), id, `${item.id}-${f.key}`);
   if (hint) (c.matches('input,select,textarea') ? c : c.querySelector('input')).setAttribute('aria-describedby', `${id}-hint`);
   return h('div', { class: f.wide ? 'field wide' : 'field' }, h('label', { for: id }, f.label), c, hint);
 }
@@ -108,7 +111,7 @@ export function listField(file, item, f) {
   return h('div', { class: 'wide list-field' }, f.label && h('h3', {}, f.label),
     mine.length ? h('ul', { class: f.className || null }, mine.map((x, n) => h('li', { class: x.done ? 'entry done' : 'entry' },
       f.done && h('input', { type: 'checkbox', checked: !!x.done, 'data-keep': `${x.id}-done`, 'aria-label': `Complete: ${x.text || f.noun}`,
-        onchange: e => set(now().map(y => (y.id === x.id ? { ...y, done: e.target.checked } : y))) }),
+        onchange: e => change(file, item, { [f.key]: now().map(y => (y.id === x.id ? { ...y, done: e.target.checked } : y)) }) }),
       h('div', { class: 'entry-cols' }, f.columns.map(c => h('div', {},
         h('label', { class: 'sr', for: `l-${x.id}-${c.key}` }, `${c.label}, ${f.noun} ${n + 1}`),
         control(c, x[c.key], (v, quiet) => set(now().map(y => (y.id === x.id ? { ...y, [c.key]: v } : y)), quiet), `l-${x.id}-${c.key}`, `${x.id}-${c.key}`, f.enter && c.key === 'text' ? add : null)))),
@@ -166,8 +169,8 @@ export function itemPage(tab, file, item, { extra = [] } = {}) {
     h('a', { class: 'back', href: linkTo(tab) }, icon('collapse'), `Back to ${tab.name}`),
     panel(titleOf(item), null),
     h('div', { class: 'row' },
-      button(item.done ? 'Completed' : 'Mark complete', () => setDone(file, item, !item.done), { name: 'check', 'aria-pressed': String(!!item.done), 'data-keep': 'done' }),
-      button(item.priority ? 'Top priority' : 'Make top priority', () => togglePriority(file, item), { name: 'star', 'aria-pressed': String(!!item.priority), 'data-keep': 'priority' }),
+      !schema.plain && button(item.done ? 'Completed' : 'Mark complete', () => setDone(file, item, !item.done), { name: 'check', 'aria-pressed': String(!!item.done), 'data-keep': 'done' }),
+      !schema.plain && button(item.priority ? 'Top priority' : 'Make top priority', () => togglePriority(file, item), { name: 'star', 'aria-pressed': String(!!item.priority), 'data-keep': 'priority' }),
       button('Delete', () => { removeWithUndo(file, item); location.hash = linkTo(tab); }, { name: 'trash' })),
     missing.length > 0 && h('div', { class: 'notice' }, icon('alert'), h('ul', { class: 'grow' }, missing.map(n => h('li', {}, h('strong', {}, `${n.tag}: `), n.text)))),
     !schema.noSteps && stepsCard(file, item, schema.stepsTitle),

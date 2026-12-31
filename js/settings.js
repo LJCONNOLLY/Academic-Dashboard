@@ -24,7 +24,7 @@ function tabRow(t, i, n) {
     h('details', { open: open.has(t.id), ontoggle: e => { if (e.target.open) open.add(t.id); else open.delete(t.id); } }, h('summary', { class: 'small' }, 'More', h('span', { class: 'sr' }, ` for ${t.name}`)),
       h('div', { class: 'fields' },
         h('div', {}, h('label', { for: `${id}-group` }, 'Menu section'), h('input', { id: `${id}-group`, 'data-keep': `${id}-group`, type: 'text', list: 'tab-sections', maxlength: 40, autocomplete: 'off', value: t.group || 'More', onchange: e => { const v = e.target.value; setTimeout(() => setSection(t.id, v), 0); } }), h('p', { class: 'hint' }, 'Pick one, or type a new name.')),
-        !['home', 'calendar'].includes(t.kind) && h('div', {}, h('label', { for: `${id}-print` }, 'Folder pattern'), h('select', { id: `${id}-print`, 'data-keep': `${id}-print`, onchange: e => editTab(t.id, { print: e.target.value }) },
+        !['home', 'calendar', 'wins'].includes(t.kind) && h('div', {}, h('label', { for: `${id}-print` }, 'Folder pattern'), h('select', { id: `${id}-print`, 'data-keep': `${id}-print`, onchange: e => editTab(t.id, { print: e.target.value }) },
           h('option', { value: '' }, 'Automatic'), Object.entries(PRINT_LABELS).map(([v, l]) => h('option', { value: v, selected: v === t.print }, l)))),
         t.hidden && h('p', { class: 'small' }, h('a', { href: linkTo(t) }, `Open ${t.name}`)))));
 }

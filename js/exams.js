@@ -5,6 +5,7 @@ import { formatDate, isDate, todayISO } from './dates.js';
 import { READING, titleOf } from './model.js';
 import { parts, listCard, single, setUp, reusable, taskCard, linkTo, tag, dayTag, needTags, dueText, itemRow, addBox, byDue } from './fields.js';
 import { repeats } from './teaching.js';
+import { change } from './wins.js';
 import { timer, clearTimer } from './timer.js';
 import { readZotero } from './zotero.js';
 
@@ -20,7 +21,7 @@ function meter(label, readings) {
 }
 const readingRow = (tab, r) => itemRow(tab.file, r, { meta: [[r.author, r.year].filter(Boolean).join(', '), r.argument && `Argument: ${r.argument.slice(0, 160)}${r.argument.length > 160 ? '...' : ''}`],
   tags: [r.theme && tag(r.theme), r.team && tag(`Team: ${r.team}`)],
-  after: h('div', { class: 'decision' }, h('select', { 'data-keep': `st-${r.id}`, 'aria-label': `Status of ${titleOf(r)}`, onchange: e => store.update(tab.file, r.id, { status: e.target.value, done: e.target.value === 'Read' }) },
+  after: h('div', { class: 'decision' }, h('select', { 'data-keep': `st-${r.id}`, 'aria-label': `Status of ${titleOf(r)}`, onchange: e => change(tab.file, r, { status: e.target.value, done: e.target.value === 'Read' }) },
     READING.map(o => (Array.isArray(o) ? o : [o, o])).map(([v, l]) => h('option', { value: v, selected: v === (r.status || '') }, l)))) });
 
 async function importFile(tab, list, file, readings) {

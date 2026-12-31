@@ -1,5 +1,6 @@
 import { store } from './store.js';
 import { h, icon, button, card, panel, toast } from './ui.js';
+import { change, BIG } from './wins.js';
 import { isDate } from './dates.js';
 import { STAGES, titleOf, fileOfKind } from './model.js';
 import { linkTo, tag, dayTag, needTags, dueText, byDue, addBox, taskCard, bar } from './fields.js';
@@ -21,8 +22,7 @@ function progress(a) {
 
 function move(file, a, stage) {
   if ((a.stage || 'Idea') === stage) return;
-  store.update(file, a.id, { stage });
-  toast(`Moved to ${stage}.`);
+  if (change(file, a, { stage })?.size !== BIG) toast(`Moved to ${stage}.`);
 }
 
 function articleCard(tab, a) {

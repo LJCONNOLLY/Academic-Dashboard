@@ -33,7 +33,7 @@ export function trash() {
 }
 
 /* ---- Same item edited in two places ---- */
-const LABELS = { title: 'Title', name: 'Name', due: 'Due date', done: 'Completed', notes: 'Notes', status: 'Status', nextStep: 'Next step', link: 'Link', deletedAt: 'Deleted', decision: 'Decision', needsInfo: 'Still needs', dueTime: 'Time', approx: 'Expected month', wordsNow: 'Current word count', checks: 'Checklists', steps: 'Steps', doneDates: 'Dates done', skipDates: 'Dates skipped', every: 'Repeats', meets: 'Meeting day and time', docs: 'Google Docs', quotes: 'Quotations', guest: 'Guest', book: 'Book', closes: 'How it closes', forTab: 'Tab it belongs to', group: 'Menu section', hidden: 'Hidden', print: 'Folder pattern', start: 'Starts', end: 'Ends' };
+const LABELS = { title: 'Title', name: 'Name', due: 'Due date', done: 'Completed', notes: 'Notes', status: 'Status', nextStep: 'Next step', link: 'Link', deletedAt: 'Deleted', decision: 'Decision', needsInfo: 'Still needs', dueTime: 'Time', approx: 'Expected month', wordsNow: 'Current word count', checks: 'Checklists', steps: 'Steps', doneDates: 'Dates done', skipDates: 'Dates skipped', every: 'Repeats', meets: 'Meeting day and time', docs: 'Google Docs', quotes: 'Quotations', guest: 'Guest', book: 'Book', closes: 'How it closes', forTab: 'Tab it belongs to', group: 'Menu section', hidden: 'Hidden', print: 'Folder pattern', start: 'Starts', end: 'Ends', area: 'Type', size: 'Size', date: 'Date' };
 const HIDE = new Set(['id', 'type', 'createdAt', 'updatedAt', 'order', 'movedTo', 'fromCall']);
 function show(k, v) {
   if (v === undefined || v === '' || v === null) return k === 'deletedAt' ? 'No' : 'Blank';

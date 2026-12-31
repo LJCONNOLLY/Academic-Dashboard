@@ -6,7 +6,7 @@ import { mergeItems, same } from './merge.js';
 import { local } from './local.js';
 
 // Used until the real files have been read. The real names come from the private repository.
-const USUAL = ['settings', 'tasks', 'dissertation', 'exams', 'publications', 'conferences', 'opportunities', 'jobs', 'ideas'];
+const USUAL = ['settings', 'tasks', 'dissertation', 'exams', 'publications', 'conferences', 'opportunities', 'jobs', 'ideas', 'wins'];
 const P = 'acdash.';
 const K = { conn: P + 'connection', conflicts: P + 'conflicts', file: n => `${P}file.${n}` };
 const SAVE_DELAY = 2000;

@@ -4,6 +4,7 @@ import { h, icon, button, card, panel, toast } from './ui.js';
 import { addDays, formatDate, isDate, todayISO } from './dates.js';
 import { CHAPTER, SCHEMA } from './model.js';
 import { parts, listCard, single, setUp, fieldsCard, stepsCard, taskCard, linkTo, tag, dayTag, dueText, removeWithUndo } from './fields.js';
+import { alsoWin } from './wins.js';
 import { timer, clearTimer } from './timer.js';
 
 const MAIN = { id: 'dissertation-main', type: 'dissertation', title: '', question: '', questionHistory: [], docs: [] };
@@ -46,7 +47,8 @@ function sessionForm(file, minutes, after, name) {
     e.preventDefault();
     const item = { type: 'session', date: date.value, minutes: Number(mins.value), words: words.value === '' ? '' : Number(words.value), note: note.value.trim() };
     document.activeElement?.blur();
-    after(); store.add(file, item); toast('Added to the writing log.');
+    after(); const made = store.add(file, item); toast('Added to the writing log.');
+    alsoWin(made, 'session', `Wrote for ${item.minutes} minutes${item.words ? `, ${num(item.words)} words` : ''}`, 'exams');
   } }, d, m, w, n, h('div', { class: 'row wide' }, h('button', { class: 'btn btn-main', type: 'submit' }, 'Add to the log'), button('Cancel', () => { after(); redraw(); })));
 }
 function log(tab, sessions) {
