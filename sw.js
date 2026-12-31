@@ -1,6 +1,6 @@
 // Lets the site open without internet. It stores only the site's own code,
 // never your data, and always prefers the newest version when online.
-const CACHE = 'acdash-code-v10';
+const CACHE = 'acdash-code-v11';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'css/tokens.css', 'css/app.css',

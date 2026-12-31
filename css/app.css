@@ -757,3 +757,5 @@ input:not([type=checkbox]), select { height: auto; min-height: 2.35rem; padding-
 .checklist .quick .btn, .subs .quick .btn { flex: none; width: auto; min-height: 2.35rem; padding-block: .3rem; }
 .subs .quick { flex-wrap: wrap; }
 .subs .quick .grow { flex: 1 1 8rem; }
+.way-in.many { margin-inline: 2.4rem; }
+@media (max-width: 760px) { .way-in.many { margin-inline: 0; } .step-now > .step-line { flex-basis: 100%; } }
