@@ -1,0 +1,2 @@
+.moved { display: grid; min-height: 100vh; place-items: center; padding: 1.2rem; }
+.moved .card { max-width: 34rem; }

@@ -1,35 +1,5 @@
-// Lets the site open without internet. It stores only the site's own code,
-// never your data, and always prefers the newest version when online.
-const CACHE = 'acdash-code-v4';
-const FILES = [
-  './', 'index.html', 'manifest.webmanifest',
-  'css/tokens.css', 'css/app.css',
-  'js/app.js', 'js/articles.js', 'js/calendar.js', 'js/conferences.js', 'js/connect.js', 'js/dates.js', 'js/fields.js', 'js/folders.js', 'js/github.js', 'js/home.js',
-  'js/merge.js', 'js/model.js', 'js/opportunities.js', 'js/pages.js', 'js/store.js', 'js/tabs.js', 'js/ui.js', 'js/vault.js', 'js/words.js',
-  'fonts/fraunces-latin-wght-normal.woff2', 'fonts/fraunces-latin-ext-wght-normal.woff2',
-  'fonts/work-sans-latin-wght-normal.woff2', 'fonts/work-sans-latin-ext-wght-normal.woff2',
-  'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
-];
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
-});
+// The site has moved. This removes the offline copy that earlier versions kept.
+self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('acdash-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
-});
-self.addEventListener('fetch', e => {
-  const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin || !url.href.startsWith(self.registration.scope)) return;
-  e.respondWith((async () => {
-    const cache = await caches.open(CACHE);
-    const key = e.request.mode === 'navigate' ? './' : e.request;
-    try {
-      const res = await fetch(e.request.mode === 'navigate' ? e.request : new Request(e.request, { cache: 'no-cache' }));
-      if (res.ok) await cache.put(key, res.clone());
-      return res;
-    } catch (err) {
-      const hit = await cache.match(key, { ignoreSearch: true });
-      if (hit) return hit;
-      throw err;
-    }
-  })());
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('acdash-')).map(k => caches.delete(k)))).then(() => self.registration.unregister()));
 });
