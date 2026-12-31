@@ -54,7 +54,7 @@ export function find(query) {
 
 export function search(query) {
   const { words, hits } = find(query), n = hits.length;
-  return [panel('Search', words.length ? `${n} ${n === 1 ? 'result' : 'results'} for "${query.trim()}"` : 'Type in the search box at the top of the page.'),
+  return [panel('Search', words.length ? `${n} ${n === 1 ? 'result' : 'results'} for "${query.trim()}"` : 'Type a word to look in every tab.'),
     words.length > 0 && card(null, h('p', { class: 'sr', role: 'status' }, `${n} ${n === 1 ? 'result' : 'results'}`),
       n ? h('ul', { class: 'tasks' }, hits.slice(0, MOST).map(x => h('li', { class: 'task' }, h('div', { class: 'grow' },
         x.event ? h('p', {}, mark(x.title, words)) : h('a', { class: 'title', href: x.isTab ? linkTo(x.tab) : linkTo(x.tab, x.item) }, mark(x.title, words)),

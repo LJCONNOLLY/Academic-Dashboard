@@ -29,13 +29,13 @@ function layersOf(wins) {
 }
 
 function draw(box, { year, wins, goals, today, small }) {
-  const W = box.clientWidth || lastWidth[small] || 1000, H = box.clientHeight || (small ? 230 : 440), wide = W > 760;
+  const W = box.clientWidth || lastWidth[small] || 1000, H = box.clientHeight || (small ? 260 : 600), wide = W > 760;
   if (box.clientWidth) lastWidth[small] = W;
-  const base = H - 32, pad = wide ? 34 : 16, days = daysBetween(`${year}-01-01`, `${year}-12-31`);
+  const base = H - 44, pad = wide ? 34 : 16, days = daysBetween(`${year}-01-01`, `${year}-12-31`);
   const X = d => pad + Math.min(1, Math.max(0, daysBetween(`${year}-01-01`, d) / days)) * (W - 2 * pad);
   const grow = box.grow ?? 1, list = layersOf(wins), N = 70, xs = Array.from({ length: N + 1 }, (_, i) => i * W / N), all = .05 / (1 + list.length / 40);
   const layers = list.map((w, k) => { const x0 = X(w.date), high = w.h * (w.id === fresh.id ? grow : 1); return xs.map(x => high * (Math.exp(-(((x - x0) / (w.w * W)) ** 2)) + all) * (1 + .12 * wobble(x / W, k))); });
-  const peak = Math.max(1, ...xs.map((_, i) => layers.reduce((n, l) => n + l[i], 0))), fit = Math.min(1, (H - (small ? 140 : wide ? 245 : 170)) / peak);
+  const peak = Math.max(1, ...xs.map((_, i) => layers.reduce((n, l) => n + l[i], 0))), fit = Math.min(1, (H - (small ? 170 : wide ? 340 : 200)) / peak);
   const line = a => a.map((y, i) => `${i ? 'L' : 'M'}${xs[i].toFixed(1)} ${y.toFixed(1)}`).join('');
   let top = xs.map(x => base - (small ? 9 : 16) - 4 * wobble(x / W, 3));
   const art = [p(`${line(top)}V${base}H0Z`, { fill: '#EBCDBA' })];
@@ -46,13 +46,13 @@ function draw(box, { year, wins, goals, today, small }) {
   });
   const Y = x => { const i = Math.min(N - 1, Math.max(0, Math.floor(x / W * N))), t = x / W * N - i; return top[i] * (1 - t) + top[i + 1] * t; };
   const words = (x, y, t, o) => s('text', { x: x.toFixed(1), y: y.toFixed(1), 'text-anchor': 'middle', ...o }, t);
-  art.push(Array.from({ length: 12 }, (_, i) => { const d = `${year}-${String(i + 1).padStart(2, '0')}-15`, m = formatDate(d, { month: 'short' }); return words(X(d), H - 9, wide ? m : m[0], { 'font-size': wide ? 17 : 13, 'font-weight': 600 }); }));
+  art.push(Array.from({ length: 12 }, (_, i) => { const d = `${year}-${String(i + 1).padStart(2, '0')}-15`, m = formatDate(d, { month: 'short' }); return words(X(d), H - 13, wide ? m : m[0], { 'font-size': 24 }); }));
 
   const ends = [], now = today.slice(0, 4) === String(year) || (today < `${year}-01-01`) ? X(today) : null;
   if (now !== null) {
-    const at = Math.min(W - 38, Math.max(38, now));
-    ends.push({ a: at - 38, b: at + 38, t: 0, y: 40 });
-    art.push(p(`M${now.toFixed(1)} 36V${base}`, { stroke: '#382B25', 'stroke-width': 2, 'stroke-dasharray': '2 5' }), s('g', { class: 'today-pill' }, s('rect', { x: at - 34, y: 8, width: 68, height: 29, rx: 14.5, fill: '#382B25' }), words(at, 28, 'Today', { 'font-size': 16, 'font-weight': 700, class: 'on-dark' })));
+    const at = Math.min(W - 46, Math.max(46, now));
+    ends.push({ a: at - 46, b: at + 46, t: 0, y: 50 });
+    art.push(p(`M${now.toFixed(1)} 46V${base}`, { stroke: '#382B25', 'stroke-width': 2, 'stroke-dasharray': '2 5' }), s('g', { class: 'today-pill' }, s('rect', { x: at - 42, y: 8, width: 84, height: 38, rx: 10, fill: '#382B25' }), words(at, 35, 'Today', { 'font-size': 24, class: 'on-dark' })));
   }
   const marks = [...wins.filter(w => w.size === '3').map(w => ({ key: w.id, d: w.date, t: w.title, when: formatDate(w.date, { month: 'short', day: 'numeric' }), fill: AREA_COLORS[w.area] || AREA_COLORS.other, href: `#wins--${w.id}`, done: true })), ...goals];
   const stems = [], pots = [];
@@ -63,13 +63,13 @@ function draw(box, { year, wins, goals, today, small }) {
       const lines = [''];
       for (const w of m.t.split(/\s+/)) if (lines.at(-1) && (lines.at(-1) + ' ' + w).length > 20) lines.push(w); else lines.push(`${lines.pop()} ${w}`.trim());
       if (lines.length > (small ? 1 : 2)) { lines.length = small ? 1 : 2; lines.push(`${lines.pop().slice(0, 21)}...`); }
-      const text = lines.map(l => l.slice(0, 26)), width = Math.max(...text.map(l => l.length), m.when.length) * 8.2, cx = Math.min(W - width / 2 - 8, Math.max(width / 2 + 8, x)), high = (text.length + 1) * 18;
+      const text = lines.map(l => l.slice(0, 26)), width = Math.max(...text.map(l => l.length), m.when.length) * 12.2, cx = Math.min(W - width / 2 - 8, Math.max(width / 2 + 8, x)), high = (text.length + 1) * 27;
       let low = Math.min(...[cx - width / 2, cx, cx + width / 2].map(q => Y(Math.min(W, Math.max(0, q))))) - 34 * k - 8;
       for (let i = 0; i < 20; i++) { const hit = ends.find(e => cx - width / 2 < e.b + 8 && cx + width / 2 > e.a - 8 && low > e.t - 6 && low - high < e.y + 6); if (!hit) break; low = hit.t - 10; }
       if (low - high >= 6) {
         ends.push({ a: cx - width / 2, b: cx + width / 2, y: low, t: low - high });
         if (low < y - 34 * k - 14) stems.push(p(`M${x.toFixed(1)} ${(y - 36 * k).toFixed(1)}V${(low + 6).toFixed(1)}`, { stroke: '#A1715F', 'stroke-width': 1.3 }));
-        [...text, m.when].forEach((t, i, a) => label.push(words(cx, low - (a.length - 1 - i) * 18, t, { 'font-size': 15.5, 'font-weight': i === a.length - 1 ? 500 : 700, class: 'halo' })));
+        [...text, m.when].forEach((t, i, a) => label.push(words(cx, low - (a.length - 1 - i) * 27, t, { 'font-size': 24, 'font-weight': i === a.length - 1 ? 400 : 700, class: 'halo' })));
       }
     }
     const fall = m.key === fresh.id ? (grow - 1) * 150 : 0;

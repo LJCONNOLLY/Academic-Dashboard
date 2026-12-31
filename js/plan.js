@@ -62,3 +62,18 @@ export function projectOf(tab) {
   return f && f.tab?.id === tab.id && isOpen(f.item) ? f : projectsIn(tab)[0] || null;
 }
 export const categories = () => MAIN_KINDS.slice(1).map(k => allTabs().find(t => t.kind === k && !t.hidden)).filter(Boolean);
+
+/* ---- How far along, in percent. Each step counts once, and substeps count as parts of a step. ---- */
+const percent = (done, total) => (!total ? null : done >= total ? 100 : Math.min(99, Math.max(done > 0 ? 1 : 0, Math.round(done / total * 100))));
+const isOver = i => !!i.done || i.stage === 'Published' || i.status === 'Released' || (i.type === 'conference' && i.status !== 'Not accepted' && !isOpen(i));
+function amount(item) {
+  const steps = stepsOf(item), total = steps.length || 1;
+  return [isOver(item) ? total : steps.reduce((n, s) => n + (s.done ? 1 : share(s)), 0), total];
+}
+export const itemPercent = item => (stepsOf(item).length || isOver(item) ? percent(...amount(item)) : null);
+// A tab counts every step in it. A task, or a project without steps yet, counts as one.
+export function tabPercent(tab) {
+  const list = store.all().filter(({ file, item }) => (isProject(item) || ['task', 'commitment'].includes(item.type)) && (isOpen(item) || isOver(item))
+    && !(item.type === 'dissertation' && !stepsOf(item).length) && tabFor(file, item)?.id === tab.id).map(x => amount(x.item));
+  return percent(list.reduce((n, a) => n + a[0], 0), list.reduce((n, a) => n + a[1], 0));
+}

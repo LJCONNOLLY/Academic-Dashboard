@@ -1,6 +1,5 @@
 // Small building blocks. Text always goes in as text, never as HTML, so
 // anything typed into the site is shown exactly and can never run as code.
-import { scene } from './scene.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -66,8 +65,8 @@ export const button = (label, onclick, { kind = 'plain', name, ...attrs } = {}) 
 
 export const card = (title, ...kids) => h('section', { class: 'card' }, title && h('h2', {}, title), ...kids);
 
-export const panel = (title, sub, ...extra) => h('header', { class: 'panel' }, scene(),
-  h('div', {}, h('h1', { tabindex: '-1' }, title), sub && h('p', {}, sub)), ...extra);
+export const panel = (title, sub, ...extra) => h('header', { class: 'panel' },
+  h('h1', { tabindex: '-1' }, title), sub && h('p', {}, sub), ...extra);
 
 let toastTimer;
 export function toast(message, action) {

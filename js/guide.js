@@ -10,26 +10,28 @@ export const guide = () => [
   panel('Guide', 'How to use this dashboard, in plain language.'),
   card('Every day', steps(
     ['Open this site and type your password. Each browser stays signed in, so you only do this once per device. Bookmark it.'],
-    [b('Home'), ' shows one thing to do next. Do it, then choose ', b('Done'), '. The next step appears.'],
-    ['Hard to begin? Choose ', b('Start 25 minutes'), '. When time is up, you can add it to your writing log.'],
-    ['Under ', b('All your work'), ' on Home, every open project, date, and task is listed by tab. Choose any name to open it.'],
-    ['To work on something different, pick it under ', b('Focus project'), '. Every device remembers your choice.'],
-    ['Look at the top right corner. ', b('Saved'), ' means it is safe. ', b('Saving'), ' means wait a moment.'])),
+    [b('Home'), ' shows one bar for each part of your work. The more you finish, the more it fills. Choose a bar to open that page.'],
+    ['The blue row says ', b('Do this next'), '. When it is finished, check its box. The bar moves and the next step turns blue.'],
+    ['Hard to begin? Choose ', b('Start 25 minutes'), ' under the steps. When time is up, you can add it to your writing log.'],
+    ['Everything else is behind the ', b('Menu'), ' button: your calendar, to-do list, wins, search, and other pages.'],
+    ['Look at the bottom of any page. ', b('Saved'), ' means it is safe. ', b('Saving'), ' means wait a moment.'])),
   card('Add, finish, and delete', list(
     ['Type in any box that starts with ', b('New'), ', then press Enter.'],
     ['Check the box beside an item to complete it. Uncheck it to bring it back.'],
     ['Deleted items wait in ', to('trash', 'Trash'), ' until you restore them or delete them forever.'])),
-  card('Steps, substeps, and the timeline', list(
-    ['The timeline at the top has one stop for each step. Choose a stop to check it off, and ', b('You are here'), ' slides forward.'],
-    [to('todo', 'To-do list'), ' shows every project as a checklist. Choose ', b('Substep'), ' to break a step into smaller pieces. Finish them all and the step checks itself.'],
-    ['On a project page, check steps as you finish them. Choose ', b('Edit steps'), ' to change the words, dates, or order.'],
+  card('Steps, substeps, and the bars', list(
+    ['Each step counts once, and substeps count as part of their step. A loose task on a page counts as one step.'],
+    [to('todo', 'To-do list'), ' shows every project. Choose ', b('Show steps'), ' to open one as a checklist.'],
+    ['Choose ', b('Substep'), ' to break the next step into smaller pieces. Finish them all and the step checks itself. For any other step, use ', b('Edit steps'), '.'],
+    ['Choose ', b('Edit steps'), ' to change the words, dates, or order.'],
     ['For a long project, add named parts in ', b('Edit steps'), ', such as "Prospectus" or "Chapter 1." You see one part at a time, and the next one opens when you finish.'],
-    ['A step can have its own date. Those dates show on the Calendar only, so Home stays calm.'],
-    ['If a date passes, choose ', b('Pick a new date'), '. Nothing is lost.'])),
-  card('Where everything else went', list(
+    ['When a page has several projects, open one, choose Details, then ', b('Show this first'), ' to put it at the top.'],
+    ['A step can have its own date, which shows on the Calendar. If a date passes, choose ', b('Pick a new date'), '. Nothing is lost.'])),
+  card('Where everything else is', list(
     ['On each page, notes, links, dates, and other fields are under ', b('Details'), '.'],
     [to('everything', 'Everything else'), ' holds loose tasks, upcoming dates, top priorities, the crunch check, and missing details.'],
-    ['Your other tabs, plus Guide, Trash, and Settings, are under ', b('More'), ' in the menu.'])),
+    ['Your other pages, plus Search, Guide, Trash, and Settings, are in the ', b('Menu'), '.'],
+    ['To change the name in the welcome, open ', to('site-settings', 'Settings'), '.'])),
   card('Wins and your timeline', list(
     ['On ', to('wins', 'Wins'), ', tap an everyday button such as ', b('Wrote'), ' to log it. Each win adds a layer of rock to your year.'],
     ['For anything else, type what you did and choose ', b('Small win'), ', ', b('Step'), ', or ', b('Milestone'), '. Milestones become clay pots.'],

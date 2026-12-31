@@ -18,8 +18,7 @@ export const startTimer = (what, minutes, note = '') => keep({ what, minutes, no
 setInterval(() => {
   if (t?.state !== 'running') return;
   if (left() <= 0) { const what = t.what; finish(); toast(what === 'writing' ? 'Time is up. Add your writing session to the log.' : 'Time is up. Add your practice to the question.'); return; }
-  const el = document.querySelector('.clock');
-  if (el) el.textContent = clockText(left());
+  for (const el of document.querySelectorAll('.clock')) el.textContent = clockText(left());
 }, 500);
 
 // choices: lengths in minutes. done(minutes): draws the form for saving the result.

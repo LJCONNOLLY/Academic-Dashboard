@@ -1,6 +1,6 @@
 // The dissertation: question and its history, chapters, writing log, and committee meetings.
 import { store } from './store.js';
-import { nextLine } from './plan.js';
+import { nextLine, projectOf } from './plan.js';
 import { h, icon, button, card, toast } from './ui.js';
 import { addDays, formatDate, isDate, todayISO } from './dates.js';
 import { CHAPTER, SCHEMA } from './model.js';
@@ -57,7 +57,8 @@ function log(tab, sessions) {
   const today = todayISO(), week = sessions.filter(s => s.date > addDays(today, -7) && s.date <= today), sum = k => week.reduce((n, s) => n + (Number(s[k]) || 0), 0);
   const list = showAll ? sessions : sessions.slice(0, 10);
   return [
-    card('Writing timer', timer({ what: 'writing', choices: [25], done: spent => [h('p', {}, `${spent} ${spent === 1 ? 'minute' : 'minutes'} of writing. Add it to the log?`), sessionForm(tab.file, spent, clearTimer, 'timed', timerFor('writing')?.note)] })),
+    // A running timer already shows with the steps at the top, so it is not drawn twice.
+    card('Writing timer', timerFor('writing') && projectOf(tab) ? h('p', {}, 'Your timer is at the top of this page.') : timer({ what: 'writing', choices: [25], done: spent => [h('p', {}, `${spent} ${spent === 1 ? 'minute' : 'minutes'} of writing. Add it to the log?`), sessionForm(tab.file, spent, clearTimer, 'timed', timerFor('writing')?.note)] })),
     card('Writing log', h('p', {}, h('strong', {}, 'Last 7 days: '), `${num(sum('minutes'))} minutes, ${num(sum('words'))} words, ${week.length} ${week.length === 1 ? 'session' : 'sessions'}`),
       byHand ? sessionForm(tab.file, '', () => { byHand = false; }, 'hand') : button('Add a session by hand', () => { byHand = true; redraw(); document.getElementById('qa-hand-minutes')?.focus(); }, { name: 'plus', 'data-keep': 'by-hand' }),
       list.length ? h('ul', { class: 'tasks' }, list.map(s => h('li', { class: 'task' }, h('div', { class: 'grow' }, h('a', { class: 'title', href: linkTo(tab, s), 'data-keep': `a-${s.id}` }, formatDate(s.date) || 'No date'),

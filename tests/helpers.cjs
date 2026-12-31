@@ -61,6 +61,14 @@ exports.connect = async (page, url) => {
   await page.evaluate(token => localStorage.setItem('acdash.connection', JSON.stringify({ token, owner: 'tester', repo: 'sample-data' })), exports.TOKEN);
   await page.reload(); await page.waitForSelector('nav', { state: 'attached' });
 };
+// Everything but Home is behind the Menu button.
+exports.menu = async (page, name) => {
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.locator('.nav').getByRole('link', { name, exact: true }).click(); await page.waitForTimeout(100);
+};
+// "3 of 9 steps" on a project page, and the percent on a bar.
+exports.count = async page => (await page.locator('main').innerText()).match(/\d+ of \d+ steps? done/)?.[0];
+exports.percent = (page, name) => page.getByRole('progressbar', { name, exact: true }).getAttribute('aria-valuenow').then(Number);
 // Pages keep most things closed. This opens Details and the other sections.
 exports.reveal = async page => {
   await page.waitForSelector('main h1');

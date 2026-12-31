@@ -1,12 +1,14 @@
-// Steps as you see them: the bar at the top, the numbered list, and the
-// quieter "Edit steps" view. Checking a step fills its segment and shows the next.
+// Steps as you see them: the checklist, with the next step marked, and the
+// quieter "Edit steps" view. Checking a step moves the bar on its page and on Home.
 import { store } from './store.js';
 import { h, icon, button, card, panel, toast } from './ui.js';
 import { formatDate, isDate, todayISO } from './dates.js';
-import { SCHEMA, stepsOf, progressOf, titleOf, monthName } from './model.js';
+import { SCHEMA, stepsOf, progressOf, titleOf, monthName, tabOfKind } from './model.js';
 import { linkTo, listField, setDone, addBox, itemRow, pickDate, isPassed, dueText } from './fields.js';
-import { partsOf, partDone, currentPart, currentStep, dueOf, dueWords, focus, setFocus, share, projects, projectsIn, projectOf, nextLine } from './plan.js';
-import { allTabs } from './tabs.js';
+import { partsOf, partDone, currentPart, currentStep, dueWords, focus, setFocus, projectsIn, projectOf, nextLine, itemPercent, tabPercent } from './plan.js';
+import { waveBar, wavy } from './wave.js';
+import { timer, timerFor, startTimer, clearTimer } from './timer.js';
+import { sessionForm } from './dissertation.js';
 import { change } from './wins.js';
 import { cheer } from './cheer.js';
 import { STARTERS } from './starters.js';
@@ -48,47 +50,10 @@ function checkSub(file, id, stepId, subId, done) {
   toast(done ? `Good. ${left} smaller ${left === 1 ? 'step' : 'steps'} left in this one.` : 'Unchecked. It is back on your list.', done ? { label: 'Undo', run: () => put(false) } : undefined);
 }
 
-/* ---- The timeline at the top of every page ---- */
-// Slides from where it was to where it is now.
-const places = new Map();
-function slide(el, prop, key, to) {
-  const from = places.get(key) ?? to;
-  places.set(key, to);
-  el.style[prop] = `${from}%`;
-  if (from !== to) requestAnimationFrame(() => requestAnimationFrame(() => { el.style[prop] = `${to}%`; }));
-  return el;
-}
-export function rail(key, item) {
-  const p = progressOf(item), now = currentStep(item);
-  return h('span', { class: 'cat-bar' }, h('span', { class: 'meter', 'aria-hidden': 'true' }, slide(h('span', { class: 'fill' }), 'width', `${key}-${item.id}`, p ? (p.done + share(now)) / p.total * 100 : 0)), h('span', { class: 'cat-count' }, p ? `${p.done} of ${p.total} steps` : 'No steps yet'));
-}
-export function focusMenu(id, label = 'Focus project') {
-  const f = focus(), all = projects(), list = f && !all.some(p => p.item.id === f.item.id) ? [f, ...all] : all;
-  if (!list.length) return null;
-  const groups = allTabs().map(t => [t, list.filter(p => p.tab?.id === t.id)]).filter(([, l]) => l.length);
-  return h('div', { class: 'focus-menu' }, h('label', { for: id }, label), h('select', { id, 'data-keep': id, onchange: e => { setFocus(e.target.value); toast('This is your focus now.'); } },
-    groups.map(([t, l]) => h('optgroup', { label: t.name }, l.map(p => h('option', { value: p.item.id, selected: p.item.id === f?.item.id }, titleOf(p.item)))))));
-}
-export function track(x, { own, date }) {
-  if (!x) return h('section', { class: 'track', 'aria-label': 'Progress' }, h('p', {}, 'Your progress will show here once you have a project with steps.'));
-  const { file, item, tab } = x, parts = partsOf(item), part = currentPart(item), steps = part.steps, p = progressOf({ steps }), next = currentStep(item), mine = focus()?.item.id === item.id, due = dueOf(item);
-  const at = next ? steps.indexOf(next) : -1, place = at < 0 ? 100 : Math.min(99, (at + .5 + share(next)) / steps.length * 100), id = `${item.id}-${part.id}`;
-  const count = p ? `${p.done} of ${p.total} ${p.total === 1 ? 'step' : 'steps'} done` : 'No steps yet';
-  const flag = h('span', { class: next ? 'here' : 'here made-it' }, next ? 'You are here' : 'All done');
-  slide(flag, 'left', `flag-${id}`, place);
-  const inner = h('div', { class: steps.length > 7 ? 'way-in many' : 'way-in' }); inner.style.minWidth = `${steps.length * 32}px`;
-  const stop = (s, i) => h('li', { class: `stop${s.done ? ' filled' : s === next ? ' now' : ''}` },
-    h('button', { type: 'button', role: 'checkbox', class: 'stop-btn', 'aria-checked': String(!!s.done), 'aria-label': `Check off step ${i + 1}: ${s.text || 'untitled'}`, title: s.text || 'Untitled step', 'data-keep': `stop-${s.id}`, onclick: () => checkStep(file, item.id, s.id, !s.done) }, s.done ? icon('check') : String(i + 1)),
-    h('span', { class: 'stop-name', 'aria-hidden': 'true' }, s.text || 'Untitled step'));
-  return h('section', { class: 'track', 'aria-label': `Progress: ${titleOf(item)}` },
-    h('div', { class: 'track-head' },
-      h('div', { class: 'track-name' }, own ? h('a', { class: 'title', href: linkTo(tab, item), 'data-keep': 'track-name' }, titleOf(item)) : focusMenu('focus-pick'),
-        part.name && h('span', { class: 'track-part' }, part.id ? `Part ${parts.findIndex(q => q.id === part.id) + 1} of ${parts.length}: ${part.name}` : part.name)),
-      h('div', { class: 'track-facts' }, h('strong', { class: 'track-count' }, count), dueWords(item) && h('span', { class: 'track-due' }, dueWords(item)), date && due?.passed && h('span', { class: 'track-due' }, pickDate(file, item)),
-        own && !item.done && (mine ? h('span', { class: 'tag track-mine' }, icon('star'), 'Your focus') : button('Make this my focus', () => { setFocus(item.id); toast('This is your focus now.'); }, { class: 'btn btn-plain track-mine', 'data-keep': 'make-focus' })))),
-    p ? (inner.append(flag, h('div', { class: 'rail', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': p.total, 'aria-valuenow': p.done, 'aria-label': `${part.name || titleOf(item)}`, 'aria-valuetext': `${count}.${next ? ` You are here: step ${at + 1}, ${next.text || 'untitled'}.` : ''}` }, slide(h('span', { class: 'rail-fill' }), 'width', `rail-${id}`, place)), h('ol', { class: 'stops' }, steps.map(stop))), h('div', { class: 'way' }, inner))
-      : h('div', { class: 'rail none' }),
-    h('p', { class: 'track-now' }, next ? [h('strong', {}, 'Now: '), next.text || 'Untitled step'] : p ? 'Every step is done.' : h('a', { href: linkTo(tab, item) }, 'Add the first step')));
+/* ---- A 25-minute timer for the step you are on ---- */
+export function workTimer() {
+  const running = timerFor('writing');
+  return running && card(null, timer({ what: 'writing', choices: [25], done: spent => [h('p', {}, `${spent} ${spent === 1 ? 'minute' : 'minutes'} done. Add it to your writing log?`), sessionForm(tabOfKind('dissertation')?.file || 'dissertation', spent, clearTimer, 'home', running.note)] }));
 }
 
 /* ---- The first step, or one more ---- */
@@ -113,7 +78,7 @@ export function firstStep(file, item) {
 // Older "Next step" notes are kept as they are, and can become a step.
 function oldNext(file, item) {
   const text = item.nextStep;
-  if (!text || item.done || stepsOf(item).some(s => s.text === text)) return null;
+  if (!text || item.done || stepsOf(item).length) return null;
   return h('div', { class: 'notice calm' }, h('p', { class: 'grow' }, h('strong', {}, 'Your earlier note: '), text), button('Make this a step', () => {
     const now = store.find(file, item.id), steps = [...(now.steps || [])], part = currentPart(now), first = steps.findIndex(s => !s.done && (s.part || '') === part.id);
     steps.splice(first < 0 ? steps.length : first, 0, { id: uid(), text, due: '', done: false, ...(part.id ? { part: part.id } : {}) });
@@ -122,8 +87,8 @@ function oldNext(file, item) {
   }, { 'data-keep': 'note-step' }));
 }
 
-/* ---- The numbered list ---- */
-const editing = new Set(), showing = new Set(), lastStep = new Map();
+/* ---- The checklist ---- */
+const editing = new Set(), lastStep = new Map();
 let asking = '';
 export function subList(file, item, s) {
   const id = `qa-sub-${s.id}`, input = asking === s.id && h('input', { id, 'data-keep': id, autocomplete: 'off', maxlength: 300, required: true });
@@ -137,23 +102,25 @@ export function subList(file, item, s) {
       store.update(file, item.id, { [key]: now[key].map(x => (x.id === s.id ? { ...x, subs: [...(x.subs || []), { id: uid(), text, done: false }] } : x)) });
     } }, h('div', { class: 'grow' }, h('label', { for: id }, `Substep of "${s.text || 'this step'}"`), input), h('button', { class: 'btn btn-main', type: 'submit' }, 'Add'), button('Done adding', () => { asking = ''; redraw(); }, { 'data-keep': 'sub-done' })));
 }
-function row(file, item, s, n, now) {
+function row(file, item, s, now) {
   const words = h('span', { class: 'step-words' }, s.text || 'Untitled step'), passed = !s.done && isDate(s.due) && s.due < todayISO();
-  return h('li', { class: `step${now ? ' step-now' : s.done ? ' step-done' : ''}${now && lastStep.has(item.id) && lastStep.get(item.id) !== s.id ? ' arrive' : ''}`, 'aria-current': now ? 'step' : null },
+  const line = h('li', { class: `step${now ? ' step-now' : s.done ? ' step-done' : ''}${now && lastStep.has(item.id) && lastStep.get(item.id) !== s.id ? ' arrive' : ''}`, 'aria-current': now ? 'step' : null },
     h('label', { class: 'step-line' }, h('input', { type: 'checkbox', checked: !!s.done, 'data-keep': `step-${s.id}`, 'aria-label': `Complete: ${s.text || 'step'}`, onchange: e => {
       const done = e.target.checked;
       checkStep(file, item.id, s.id, done);
       // The finished step is tucked away, so the keyboard moves on to the next one.
       if (done && (document.activeElement === document.body || !document.activeElement)) ['.step-now input', '[data-keep="finish"]', '[data-keep="edit-steps"]'].map(q => document.querySelector(q)).find(Boolean)?.focus({ preventScroll: true });
-    } }), h('span', { class: 'step-number', 'aria-hidden': 'true' }, String(n)), words),
+    } }), words),
+    now && h('span', { class: 'step-flag' }, 'Do this next'),
     isDate(s.due) && !s.done && h('span', { class: 'step-date' }, passed ? `Was planned for ${formatDate(s.due, { month: 'short', day: 'numeric' })}` : formatDate(s.due, { weekday: 'short', month: 'short', day: 'numeric' }), passed && pickDate(file, item, s)),
-    !s.done && asking !== s.id && h('button', { type: 'button', class: 'add-sub', 'data-keep': `add-sub-${s.id}`, 'aria-label': `Add a substep to: ${s.text || 'this step'}`, onclick: () => { asking = s.id; redraw(); document.getElementById(`qa-sub-${s.id}`)?.focus(); } }, icon('plus'), 'Substep'),
+    now && asking !== s.id && h('button', { type: 'button', class: 'add-sub', 'data-keep': `add-sub-${s.id}`, 'aria-label': `Add a substep to: ${s.text || 'this step'}`, onclick: () => { asking = s.id; redraw(); document.getElementById(`qa-sub-${s.id}`)?.focus(); } }, icon('plus'), 'Substep'),
     subList(file, item, s));
+  return now ? wavy(line, { fill: '#C5DCEE', seed: s.id }) : line;
 }
 // The whole checklist of one project, finished steps included.
 export function checklist(file, item) {
   const now = currentStep(item), id = `qa-todo-${item.id}`, input = h('input', { id, 'data-keep': id, autocomplete: 'off', maxlength: 500, required: true });
-  const out = h('div', { class: 'checklist' }, partsOf(item).map(p => [p.name && h('h4', {}, p.name), p.steps.length > 0 && h('ol', { class: 'steps' }, p.steps.map((s, i) => row(file, item, s, i + 1, s === now)))]),
+  const out = h('div', { class: 'checklist' }, partsOf(item).map(p => [p.name && h('h4', {}, p.name), p.steps.length > 0 && h('ol', { class: 'steps' }, p.steps.map(s => row(file, item, s, s === now)))]),
     h('form', { class: 'quick', onsubmit: e => {
       e.preventDefault();
       const text = input.value.trim(), it = store.find(file, item.id);
@@ -164,22 +131,23 @@ export function checklist(file, item) {
   lastStep.set(item.id, now?.id);
   return out;
 }
-export function stepsCard(file, item, title = 'Steps') {
+export function stepsCard(file, item, title = 'Steps', facts = true) {
   const parts = partsOf(item), part = parts.find(p => p.id === viewing.get(item.id)) || currentPart(item), all = progressOf(item), p = progressOf({ steps: part.steps });
   if (editing.has(item.id)) return editor(file, item);
-  const now = currentStep(item), open = part.steps.filter(s => !s.done), closed = part.steps.filter(s => s.done), show = showing.has(item.id), number = s => part.steps.indexOf(s) + 1;
-  const out = card(null,
-    h('div', { class: 'widget-head' }, h('h2', {}, part.name || title),
-      all && button('Edit steps', () => { editing.add(item.id); adding.delete(item.id); redraw(); }, { name: 'pen', 'data-keep': 'edit-steps' })),
-    parts.length > 1 && h('div', { class: 'part-pick' }, h('label', { for: 'part-pick' }, 'Part'), h('select', { id: 'part-pick', 'data-keep': 'part-pick', onchange: e => { viewing.set(item.id, e.target.value); redraw(); } },
-      parts.map(x => { const q = progressOf({ steps: x.steps }); return h('option', { value: x.id, selected: x.id === part.id }, `${x.name} (${q.done} of ${q.total})`); }))),
+  const now = currentStep(item), many = parts.length > 1, running = workTimer(), due = dueWords(item);
+  const out = h('section', { class: 'steps-card full-width' },
+    h('div', { class: 'steps-head' }, h('h2', {}, title),
+      many && h('div', { class: 'part-pick' }, h('label', { for: 'part-pick' }, 'Part'), h('select', { id: 'part-pick', 'data-keep': 'part-pick', onchange: e => { viewing.set(item.id, e.target.value); redraw(); } },
+        parts.map(x => { const q = progressOf({ steps: x.steps }); return h('option', { value: x.id, selected: x.id === part.id }, `${x.name} (${q.done} of ${q.total})`); }))),
+      facts && (due || (p && !many)) && h('p', { class: 'step-facts' }, [due, p && !many && `${p.done} of ${p.total} ${p.total === 1 ? 'step' : 'steps'} done`].filter(Boolean).join('. '))),
     oldNext(file, item),
-    closed.length > 0 && button(show ? 'Hide finished steps' : `Show finished steps (${closed.length})`, () => { showing[show ? 'delete' : 'add'](item.id); redraw(); }, { class: 'btn btn-plain btn-quiet', 'aria-expanded': String(show), 'data-keep': 'finished-steps' }),
-    show && closed.length > 0 && h('ol', { class: 'steps' }, closed.map(s => row(file, item, s, number(s), false))),
-    open.length > 0 && h('ol', { class: 'steps' }, open.map(s => row(file, item, s, number(s), s === now))),
-    all && all.done === all.total && !item.done && h('div', { class: 'notice calm' }, icon('check'), h('p', { class: 'grow' }, 'Every step is done.'), button('Mark complete', () => setDone(file, item, true), { kind: 'main', 'data-keep': 'finish' })),
-    p && open.length === 0 && all.done < all.total && h('p', { class: 'small' }, 'This part is finished.'),
-    (!all || adding.has(item.id)) && !item.done && firstStep(file, item));
+    part.steps.length > 0 && h('ol', { class: 'steps' }, part.steps.map(s => row(file, item, s, s === now))),
+    all && all.done === all.total && !item.done && h('div', { class: 'notice calm' }, h('p', { class: 'grow' }, 'Every step is done.'), button('Mark complete', () => setDone(file, item, true), { kind: 'main', 'data-keep': 'finish' })),
+    p && p.done === p.total && all.done < all.total && h('p', {}, 'This part is finished.'),
+    (!all || adding.has(item.id)) && !item.done && firstStep(file, item),
+    all && h('div', { class: 'row' }, button('Edit steps', () => { editing.add(item.id); adding.delete(item.id); redraw(); }, { 'data-keep': 'edit-steps' }),
+      now && !running && button('Start 25 minutes', () => startTimer('writing', 25, now.text), { 'data-keep': 'next-timer' })),
+    running);
   lastStep.set(item.id, now?.id);
   return out;
 }
@@ -209,8 +177,20 @@ function editor(file, item) {
       return h('section', { class: 'part-edit' }, h('h3', {}, `Substeps of "${s.text || 'untitled step'}"`), s.subs.map((x, i) => h('div', { class: 'part-head' }, h('input', { class: 'grow', id: `subtext-${x.id}`, 'data-keep': `subtext-${x.id}`, 'aria-label': `Substep ${i + 1}`, maxlength: 300, autocomplete: 'off', value: x.text, oninput: e => set(subs().map(y => (y.id === x.id ? { ...y, text: e.target.value } : y)), true) }),
         h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Remove substep: ${x.text}`, onclick: () => { const was = subs(); set(was.filter(y => y.id !== x.id)); toast('Substep removed.', { label: 'Undo', run: () => set(was) }); } }, icon('close')))));
     })),
+    (item.steps || []).length > 0 && newSub(file, item),
     h('form', { class: 'quick part-new', onsubmit: e => { e.preventDefault(); const text = name.value.trim(); if (!text) return; name.value = ''; setParts([...(fresh().parts || []), { id: uid(), text }]); toast('Part added. Give it some steps.'); } },
       h('div', { class: 'grow' }, h('label', { for: 'qa-part' }, 'New part, such as "Prospectus" or "Chapter 1"'), name), h('button', { class: 'btn btn-plain', type: 'submit' }, 'Add part')));
+}
+
+function newSub(file, item) {
+  const text = h('input', { id: 'qa-new-sub', 'data-keep': 'qa-new-sub', autocomplete: 'off', maxlength: 300, required: true }), to = h('select', { id: 'qa-sub-of', 'data-keep': 'qa-sub-of' }, item.steps.map(s => h('option', { value: s.id }, s.text || 'Untitled step')));
+  return h('form', { class: 'quick part-new', onsubmit: e => {
+    e.preventDefault();
+    const words = text.value.trim(), now = store.find(file, item.id); if (!words) return;
+    text.value = '';
+    store.update(file, item.id, { steps: now.steps.map(s => (s.id === to.value ? { ...s, done: false, subs: [...(s.subs || []), { id: uid(), text: words, done: false }] } : s)) });
+    toast('Substep added.');
+  } }, h('div', { class: 'grow' }, h('label', { for: 'qa-new-sub' }, 'New substep'), text), h('div', { class: 'grow' }, h('label', { for: 'qa-sub-of' }, 'Part of this step'), to), h('button', { class: 'btn btn-plain', type: 'submit' }, 'Add substep'));
 }
 
 /* ---- Sections that stay closed until you ask ---- */
@@ -227,11 +207,11 @@ export function closed(key, label, build, start = false) {
 /* ---- A category page: overview, the steps of one project, and the rest closed ---- */
 export function categoryPage(tab, { overview, noun, plural, start, details }) {
   const main = projectOf(tab), rest = projectsIn(tab).filter(p => p.item.id !== main?.item.id);
-  return [panel(tab.name, overview),
+  return [panel(tab.name, null, waveBar(`tab-${tab.id}`, tabPercent(tab), { label: tab.name, tone: 'clay' })),
     main ? passed(main.file, main.item) : null,
     main ? stepsCard(main.file, main.item, titleOf(main.item) === tab.name || main.item.type === 'dissertation' ? 'Steps' : titleOf(main.item)) : start ? card(`Start with one ${noun}`, addBox(start)) : null,
     rest.length ? card(`Other ${plural} (${rest.length})`, h('ul', { class: 'tasks' }, rest.map(p => itemRow(p.file, p.item, { meta: [dueText(p.item), nextLine(p.item)] })))) : null,
-    ...closed(tab.id, 'Details', details, !rest.length && matchMedia('(min-width: 900px)').matches)].filter(Boolean);
+    ...closed(tab.id, 'Details', () => [overview && h('p', {}, overview), ...[details()].flat(Infinity)])].filter(Boolean);
 }
 // Dates that went by are a fact, not a failure.
 export function passed(file, item) {

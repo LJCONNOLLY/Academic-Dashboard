@@ -1,6 +1,6 @@
 // Run with: node tests/basics.cjs [folder for screenshots]. The four groups run at the same time.
 const { chromium } = require('playwright'); const assert = require('assert');
-const { serve, FakeGitHub, connect, saved, reveal, TOKEN } = require('./helpers.cjs');
+const { serve, FakeGitHub, connect, saved, reveal, menu, TOKEN } = require('./helpers.cjs');
 const shots = process.argv[2];
 let ok = 0; const pass = m => { ok++; console.log('ok  ' + m); };
 const names = p => p.$$eval('.task .title', els => els.map(e => e.textContent));
@@ -24,7 +24,7 @@ const general = p => p.locator('.card', { has: p.locator('h2', { hasText: 'Gener
 
   const groups = [async () => { // Connect
     const gh = new FakeGitHub(); const p = await device(gh);
-    await connect(p, site.url); await p.waitForSelector('nav');
+    await connect(p, site.url);
     assert.equal(await p.locator('meta[name=robots][content*=noindex]').count(), 1); pass('connects, noindex present');
 
     // Add, edit, complete, delete, restore
@@ -36,7 +36,7 @@ const general = p => p.locator('.card', { has: p.locator('h2', { hasText: 'Gener
     assert.equal(gh.writes, w + 1); assert.ok(gh.items('tasks')[0].title.endsWith('edited in one go')); pass('typing autosaves once, after the pause');
     await back(p); await general(p).locator('input[type=checkbox]').check(); await saved(p); await p.reload(); await p.waitForSelector('.task.done'); pass('complete survives reload');
     await p.getByRole('button', { name: /^Delete:/ }).click(); await saved(p); assert.ok(gh.items('tasks')[0].deletedAt);
-    await p.locator('.nav').getByText('Trash').click(); await p.getByRole('button', { name: /^Restore:/ }).click(); await saved(p);
+    await menu(p, 'Trash'); await p.getByRole('button', { name: /^Restore:/ }).click(); await saved(p);
     await p.goto(site.url + '#everything'); await p.reload(); await p.waitForSelector('.task'); pass('delete goes to Trash and restores after reload');
     await p.getByRole('button', { name: /^Delete:/ }).click(); await p.goto(site.url + '#trash');
     await p.getByRole('button', { name: /^Delete forever:/ }).click(); await p.locator('dialog').getByRole('button', { name: 'Delete forever' }).click();
@@ -68,7 +68,7 @@ const general = p => p.locator('.card', { has: p.locator('h2', { hasText: 'Gener
     assert.ok(gh.items('tasks').some(i => i.title === 'Second B')); assert.equal(await B.locator('.banners .notice').count(), 0); pass('use this device');
   }, async () => { // Offline, with the real offline support switched on
     const gh = new FakeGitHub(); const p = await device(gh, { serviceWorkers: 'allow' });
-    await connect(p, site.url); await p.waitForSelector('nav'); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(800);
+    await connect(p, site.url); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(800);
     await p.context().setOffline(true); await add(p, 'Written offline'); await p.waitForTimeout(2600);
     assert.equal(await p.locator('.status').innerText(), 'Offline'); assert.equal(gh.items('tasks').length, 0);
     await p.reload(); await p.waitForSelector('.task'); assert.deepEqual(await names(p), ['Written offline']); pass('offline: the site reopens and the edit is still there');
@@ -77,14 +77,11 @@ const general = p => p.locator('.card', { has: p.locator('h2', { hasText: 'Gener
     gh.fail = null; await p.getByRole('button', { name: 'Try again' }).click(); await saved(p); assert.equal(gh.items('tasks').length, 2); pass('GitHub errors show Error, then recover');
   }, async () => { // Layout, keyboard
     const gh = new FakeGitHub({ tasks: { schema: 1, items: [{ id: 'a', type: 'task', title: 'Water the office fern', due: day(2), updatedAt: '1' }, { id: 'b', type: 'task', title: 'Return library books', due: day(-1), updatedAt: '1' }, { id: 'c', type: 'task', title: 'Pack lunch', done: true, updatedAt: '1' }] } });
-    const p = await device(gh); await connect(p, site.url); await p.waitForSelector('.soon');
+    const p = await device(gh); await connect(p, site.url); await p.waitForSelector('.bars');
     if (shots) await p.screenshot({ path: shots + '/home-1440.png' });
-    await p.getByRole('button', { name: 'Collapse menu to icons' }).click(); await p.reload(); await p.waitForSelector('.narrow');
-    if (shots) await p.screenshot({ path: shots + '/home-narrow-1440.png' }); pass('menu collapses and stays collapsed');
-    await p.getByRole('button', { name: 'Show tab names' }).click();
     const m = await device(gh, { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true }); await m.goto(site.url);
-    await connect(m, site.url); await m.waitForSelector('.soon');
-    for (const q of [p, m]) assert.equal(await q.locator('.nav a').count(), 18, 'every tab is in the menu');
+    await connect(m, site.url); await m.waitForSelector('.bars');
+    for (const q of [p, m]) assert.equal(await q.locator('.nav a').count(), 19, 'every tab is in the menu');
     for (const q of [p, m]) assert.ok(!(await q.innerText('body')).includes('[object'));
     for (const q of [p, m]) for (const id of await q.$$eval('.nav a', a => a.map(x => x.getAttribute('href')))) {
       await q.goto(site.url + id); await q.waitForTimeout(60);

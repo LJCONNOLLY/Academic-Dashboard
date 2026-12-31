@@ -3,7 +3,7 @@ import { store } from './store.js';
 import { h, icon, button, card, panel, toast, dialog } from './ui.js';
 import { formatStamp } from './dates.js';
 import { addBox, linkTo } from './fields.js';
-import { addTab, editTab, isMain, mainTabs, moveSection, moveTab, renameTab, sections, setSection } from './tabs.js';
+import { addTab, allTabs, editTab, isMain, mainTabs, moveSection, moveTab, renameTab, sections, setSection } from './tabs.js';
 import { passwordCard } from './connect.js';
 import { applyImport, makeExport, readImport } from './data.js';
 
@@ -57,14 +57,23 @@ async function bringIn(file) {
   toast(`Imported ${count(entries.length, 'item', 'items')}.`, { label: 'Undo', run: () => { undo(); toast('Import undone.'); } });
 }
 
+function welcome() {
+  const home = allTabs().find(t => t.kind === 'home');
+  return home && card('Welcome', h('div', {}, h('label', { for: 'greeting' }, 'Your name on the Home page'), h('input', { id: 'greeting', 'data-keep': 'greeting', type: 'text', maxlength: 40, autocomplete: 'off', value: home.greeting || '', oninput: e => {
+    if (!store.find('settings', home.id)) editTab(home.id, {});
+    store.update('settings', home.id, { greeting: e.target.value }, { quiet: true });
+  } })));
+}
+
 export function settings() {
   const list = sections();
   return [
     panel('Settings'),
+    welcome(),
     card('Tabs', h('p', { class: 'small' }, 'Rename or hide any tab. Hiding never deletes anything, and dates in a hidden tab still show on the Calendar.'),
       h('datalist', { id: 'tab-sections' }, list.map(([g]) => h('option', { value: g }))),
       h('section', { class: 'tab-section' }, h('h3', {}, 'Main menu'), h('ul', { class: 'tab-list' }, mainTabs().map((t, n) => tabRow(t, n, 0)))),
-      h('p', { class: 'small' }, 'The tabs below wait under More, in this order.'),
+      h('p', { class: 'small' }, 'The tabs below come after those in the menu, in this order.'),
       list.map(([g, tabs], i) => h('section', { class: 'tab-section' },
         h('div', { class: 'section-head' }, h('h3', { class: 'grow' }, g),
           h('button', { type: 'button', class: 'icon-btn up', 'aria-label': `Move the ${g} section up`, disabled: i === 0, 'data-keep': `sec-${g}-up`, onclick: () => moveSection(g, -1) }, icon('collapse')),

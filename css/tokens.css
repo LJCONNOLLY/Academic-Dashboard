@@ -1,45 +1,15 @@
 /* Change a color here and it changes everywhere on the site. */
 :root {
-  /* Baby blue, cream, and dusty terracotta */
-  --sky: #C5DCEE;       /* headings, the next step, calendar events */
-  --sky-soft: #E3EEF7;  /* steps still ahead */
-  --sky-deep: #8C5E49;  /* finished steps and progress, in terracotta */
-  --page: #FAF5EA;      /* cream, behind everything */
-  --tag: #EAD6C9;       /* dusty clay: labels and dates */
-  --brick: #8C5E49;     /* terracotta: main buttons, where you are now */
-  --sage: #8C5E49;      /* checkmarks */
-
-  /* Lighter and darker versions, for surfaces, edges, and text */
-  --rose: #E4D8CC;      /* quiet lines */
-  --melon: #F0E2D7;     /* open tab, today */
-  --sienna: #CDAA95;    /* accents */
-  --slab: #FFFFFF;      /* cards */
-  --well: #FFFFFF;      /* boxes you type in */
-  --soft: #FAF5EA;      /* soft backgrounds */
-  --edge: #C9B2A2;      /* thin outlines */
+  --sky: #C5DCEE;       /* baby blue: behind the page, the next step */
+  --page: #FAF5EA;      /* cream: the paper */
+  --tag: #EAD6C9;       /* dusty clay: labels and notes */
+  --brick: #8C5E49;     /* terracotta: main buttons and finished steps */
   --brick-dark: #6B4636;
-  --sage-dark: #6B4636;
-  --line: #8C7468;      /* borders of boxes and buttons */
-  --ink: #382B25;       /* all text */
+  --slab: #FFFFFF;      /* buttons and boxes you type in */
+  --rose: #DCCABD;      /* quiet lines */
+  --ink: #382B25;       /* all text and outlines */
 
-  --font-head: "Young Serif", Georgia, serif;
-  --font-body: "Atkinson Hyperlegible Next", Verdana, sans-serif;
-  --radius: 18px;
-  --lift: 0 1px 2px rgb(56 43 37 / .06), 0 6px 20px rgb(56 43 37 / .07);
-  --lift-small: 0 1px 3px rgb(56 43 37 / .1);
-  --press: inset 0 1px 3px rgb(56 43 37 / .1);
-  --nav-width: 14.2rem;
-  --nav-narrow: 5rem;
+  --font: "Times New Roman", Times, "Liberation Serif", Tinos, serif;
+  /* Corners that look drawn by hand */
+  --drawn: 5px 14px 7px 16px / 13px 6px 15px 7px;
 }
-@font-face { font-family: "Young Serif"; font-weight: 100 900; font-display: swap;
-  src: url(../fonts/young-serif-latin-400-normal.woff2) format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: "Young Serif"; font-weight: 100 900; font-display: swap;
-  src: url(../fonts/young-serif-latin-ext-400-normal.woff2) format("woff2");
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
-@font-face { font-family: "Atkinson Hyperlegible Next"; font-weight: 100 900; font-display: swap;
-  src: url(../fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2) format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: "Atkinson Hyperlegible Next"; font-weight: 100 900; font-display: swap;
-  src: url(../fonts/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2) format("woff2");
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }

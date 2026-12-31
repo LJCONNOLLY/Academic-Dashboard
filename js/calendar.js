@@ -85,13 +85,13 @@ function monthView(list, today) {
       h('button', { type: 'button', class: 'day-btn', 'data-keep': `day-${day}`, 'aria-pressed': String(day === picked), onclick: () => pick(day),
         'aria-label': `${day === todayISO() ? `${Number(day.slice(8))} Today, ` : ''}${formatLong(day)}, ${mine.length ? `${mine.length} ${mine.length === 1 ? 'item' : 'items'}${deadlines ? `, ${deadlines} due` : ''}` : 'nothing scheduled'}` },
       h('span', { class: 'day-num' }, String(Number(day.slice(8)))), day === today && h('span', { class: 'today-word' }, 'Today'),
-      mine.length > 0 && h('span', { class: 'day-count', 'aria-hidden': 'true' }, deadlines > 0 && icon('flag'), String(mine.length))),
+      mine.length > 0 && h('span', { class: deadlines ? 'day-count has-due' : 'day-count', 'aria-hidden': 'true' }, String(mine.length))),
       h('div', { class: 'chips' }, mine.slice(0, max).map(e => chip(e)), mine.length > max && h('button', { type: 'button', class: 'more', onclick: () => pick(day) }, `${mine.length - max} more`)));
   };
   const day = onDay(list, picked);
   return [
     h('table', { class: 'month' }, h('caption', { class: 'sr' }, formatDate(cursor, { month: 'long', year: 'numeric' })),
-      h('thead', {}, h('tr', {}, [0, 1, 2, 3, 4, 5, 6].map(i => h('th', { scope: 'col' }, h('abbr', { title: dayName(addDays(first, i), 'long') }, dayName(addDays(first, i))))))),
+      h('thead', {}, h('tr', {}, [0, 1, 2, 3, 4, 5, 6].map(i => h('th', { scope: 'col' }, h('abbr', { title: dayName(addDays(first, i), 'long') }, dayName(addDays(first, i))[0], h('span', {}, dayName(addDays(first, i)).slice(1))))))),
       h('tbody', {}, Array.from({ length: weeks }, (_, w) => h('tr', {}, [0, 1, 2, 3, 4, 5, 6].map(i => cell(addDays(first, w * 7 + i))))))),
     h('section', { class: 'picked-day', 'aria-live': 'polite' }, h('h2', {}, formatLong(picked)),
       day.length ? h('ul', { class: 'agenda' }, day.map(details)) : h('p', { class: 'empty' }, 'Nothing on this day.')),
