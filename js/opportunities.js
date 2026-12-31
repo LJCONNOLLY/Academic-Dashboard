@@ -1,4 +1,5 @@
 import { store } from './store.js';
+import { nextLine } from './plan.js';
 import { h, button, card, panel, dialog, toast } from './ui.js';
 import { isDate, todayISO } from './dates.js';
 import { DECISIONS, fileOfKind, tabOfKind, movedTo, newChecks, titleOf } from './model.js';
@@ -34,7 +35,7 @@ export function opportunities(tab) {
   const row = o => {
     const id = `dec-${o.id}`, to = movedTo(o);
     return itemRow(file, o, {
-      meta: [dueText(o), o.location, o.requirements && `Send: ${o.requirements}`, o.nextStep && `Next: ${o.nextStep}`],
+      meta: [dueText(o), o.location, o.requirements && `Send: ${o.requirements}`, nextLine(o)],
       tags: [o.kind && tag(o.kind), !archived(o) && isDate(o.due) && o.decision !== 'no' && dayTag(o.due, { committed: o.decision === 'yes' }),
         o.decision !== 'yes' && o.decision !== 'no' && tag('Optional', { kind: 'optional' }),
         to && h('a', { class: 'tag', href: linkTo(tabFor(to.file, to.item), to.item) }, 'Open its card'),

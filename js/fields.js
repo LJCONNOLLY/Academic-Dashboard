@@ -1,11 +1,11 @@
 // Edit fields that save by themselves, and the page for a single item.
 import { store } from './store.js';
-import { h, icon, button, card, panel, toast, safeLink } from './ui.js';
+import { nextLine } from './plan.js';
+import { h, icon, button, card, toast, safeLink, dialog } from './ui.js';
 import { allTabs, tabFor, NO_TASKS } from './tabs.js';
 import { change, takeBack } from './wins.js';
 import { formatDate, isDate, daysLabel, daysBetween, todayISO } from './dates.js';
-import { SCHEMA, titleOf, needs, isMonth, monthName, stepsOf, progressOf } from './model.js';
-import { STARTERS } from './starters.js';
+import { titleOf, needs, isMonth, monthName, progressOf, datesOf } from './model.js';
 
 export const linkTo = (tab, item) => `#${tab?.id || 'home'}${item ? '--' + item.id : ''}`;
 
@@ -21,8 +21,26 @@ export const tag = (text, { kind = '', name } = {}) => h('span', { class: `tag $
 export const needTags = item => needs(item).map(n => tag(n.tag, { kind: 'need', name: 'alert' }));
 export function dayTag(date, { committed = true } = {}) {
   const n = daysBetween(todayISO(), date);
+  if (n < 0) return tag(daysLabel(date), { kind: 'optional' });
   if (committed && n <= 7) return tag(daysLabel(date), { kind: 'urgent', name: 'clock' });
   return tag(daysLabel(date), { kind: committed ? '' : 'optional' });
+}
+
+/* ---- A date that went by, and a calm way to choose another ---- */
+export const isPassed = (file, item) => isDate(item.due) && item.due < todayISO() && datesOf(file, item).some(d => d.date === item.due && d.kind !== 'event' && d.committed);
+export function pickDate(file, item, step) {
+  const name = step ? step.text || 'this step' : titleOf(item);
+  return button('Pick a new date', async () => {
+    const input = h('input', { id: 'new-date', type: 'date', min: todayISO(), max: '2099-12-31', value: todayISO() });
+    const choice = await dialog({ title: 'Pick a new date', body: h('div', {}, h('p', {}, name), h('div', {}, h('label', { for: 'new-date' }, 'New date'), input)),
+      actions: [{ label: 'Save this date', value: 'save', kind: 'main' }, { label: 'No date for now', value: 'none' }, { label: 'Cancel', value: null }] });
+    if (!choice || (choice === 'save' && !isDate(input.value))) return;
+    const due = choice === 'save' ? input.value : '', now = store.find(file, item.id);
+    const put = v => store.update(file, item.id, step ? { steps: store.find(file, item.id).steps.map(s => (s.id === step.id ? { ...s, due: v } : s)) } : { due: v });
+    const was = step ? now.steps.find(s => s.id === step.id)?.due || '' : now.due;
+    put(due);
+    toast(due ? `Moved to ${formatDate(due)}.` : 'Date cleared.', { label: 'Undo', run: () => put(was) });
+  }, { class: 'btn btn-plain btn-small', 'aria-label': `Pick a new date: ${name}` });
 }
 
 /* ---- One field ---- */
@@ -101,10 +119,10 @@ export function field(file, item, f) {
 export function listField(file, item, f) {
   const now = () => store.find(file, item.id)?.[f.key] || [];
   const set = (list, quiet) => store.update(file, item.id, { [f.key]: list }, { quiet });
-  const mine = now().filter(x => !f.group || x.group === f.group);
-  const slot = f.group || f.key;
+  const mine = now().filter(x => (!f.group || x.group === f.group) && (!f.where || f.where(x)));
+  const slot = f.slot || f.group || f.key;
   const add = () => {
-    const entry = { id: crypto.randomUUID(), ...(f.group ? { group: f.group } : {}), ...Object.fromEntries(f.columns.map(c => [c.key, ''])), ...(f.done ? { done: false } : {}) };
+    const entry = { id: crypto.randomUUID(), ...(f.group ? { group: f.group } : {}), ...Object.fromEntries(f.columns.map(c => [c.key, ''])), ...(f.done ? { done: false } : {}), ...f.make };
     set([...now(), entry]);
     document.querySelector(`[data-keep="${entry.id}-${f.columns[0].key}"]`)?.focus();
   };
@@ -142,41 +160,11 @@ export function bar(item, { small = false } = {}) {
   return h('div', { class: small ? 'progress small' : 'progress' }, h('div', { class: 'meter', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': p.pct, 'aria-label': `Progress: ${words}` }, fill), h('span', {}, words));
 }
 const STEPS = { key: 'steps', type: 'list', noun: 'step', done: true, enter: true, move: true, className: 'timeline', columns: [{ key: 'text', label: 'What needs to get done', type: 'area', rows: 1 }, { key: 'due', label: 'Date, optional', type: 'date' }] };
-export function stepsCard(file, item, title = 'Steps to finish') {
-  const p = progressOf(item), next = stepsOf(item).find(s => !s.done), starter = STARTERS[item.type];
-  return card(title,
-    p ? bar(item) : h('p', { class: 'small' }, 'List everything that needs to get done. Check each one off and the bar moves.'),
-    next && p.done > 0 && h('p', { class: 'small' }, h('strong', {}, 'Up next: '), next.text || 'Untitled step'),
-    p && p.done === p.total && !item.done && h('div', { class: 'notice calm' }, icon('check'), h('p', { class: 'grow' }, 'Every step is done.'), button('Mark complete', () => setDone(file, item, true))),
-    listField(file, item, STEPS),
-    !(item.steps || []).length && starter && button('Fill in a starter list', () => {
-      store.update(file, item.id, { steps: starter.map(text => ({ id: crypto.randomUUID(), text, due: '', done: false })) });
-      toast('Starter steps added. Change them however you like.');
-    }));
-}
-
-/* ---- The page for one item ---- */
+/* ---- Top priorities ---- */
 export function priorities() { return store.all().filter(({ item }) => item.priority && !item.done); }
 export function togglePriority(file, item) {
   if (!item.priority && priorities().length >= 3) { toast('You already have 3 top priorities. Remove one first.'); return; }
   store.update(file, item.id, { priority: !item.priority });
-}
-
-export function itemPage(tab, file, item, { extra = [] } = {}) {
-  const schema = SCHEMA[item.type] || SCHEMA.task;
-  const missing = needs(item);
-  return [
-    h('a', { class: 'back', href: linkTo(tab) }, icon('collapse'), `Back to ${tab.name}`),
-    panel(titleOf(item), null),
-    h('div', { class: 'row' },
-      !schema.plain && button(item.done ? 'Completed' : 'Mark complete', () => setDone(file, item, !item.done), { name: 'check', 'aria-pressed': String(!!item.done), 'data-keep': 'done' }),
-      !schema.plain && button(item.priority ? 'Top priority' : 'Make top priority', () => togglePriority(file, item), { name: 'star', 'aria-pressed': String(!!item.priority), 'data-keep': 'priority' }),
-      button('Delete', () => { removeWithUndo(file, item); location.hash = linkTo(tab); }, { name: 'trash' })),
-    missing.length > 0 && h('div', { class: 'notice' }, icon('alert'), h('ul', { class: 'grow' }, missing.map(n => h('li', {}, h('strong', {}, `${n.tag}: `), n.text)))),
-    !schema.noSteps && stepsCard(file, item, schema.stepsTitle),
-    ...extra,
-    ...schema.sections.map(sec => h('section', { class: 'card' }, h('h2', {}, sec.title), h('div', { class: 'fields' }, sec.fields.map(f => field(file, item, f))))),
-  ].filter(Boolean);
 }
 
 /* ---- One line for an item, used on many tabs ---- */
@@ -189,7 +177,7 @@ export function itemRow(file, item, { tags = [], meta = [], after } = {}) {
       h('a', { class: 'title', href: linkTo(tab, item), 'data-keep': `a-${item.id}` }, titleOf(item)),
       meta.filter(Boolean).map(m => h('p', { class: 'small' }, m)),
       bar(item, { small: true }),
-      h('div', { class: 'tags' }, tags, needTags(item))),
+      h('div', { class: 'tags' }, tags, needTags(item), isPassed(file, item) && pickDate(file, item))),
     after,
     h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Delete: ${titleOf(item)}`, onclick: () => removeWithUndo(file, item) }, icon('trash')));
 }
@@ -213,12 +201,12 @@ export function addBox({ label, placeholder, make }) {
 }
 
 // Simple tasks that belong to a tab. Every tab has this list.
-export function taskCard(tab, title = 'Tasks', want = () => true) {
+export function taskCard(tab, title = 'Tasks', want = () => true, add = true) {
   const tasks = store.items('tasks').filter(t => (!t.type || t.type === 'task') && (t.tab || 'home') === tab.id && want(t)).sort((a, b) => !!a.done - !!b.done || byDue(a, b));
   const ideas = store.items('ideas').filter(i => i.type === 'idea' && !i.done && i.forTab === tab.id);
   return card(title,
-    tasks.length > 0 && h('ul', { class: 'tasks' }, tasks.map(t => itemRow('tasks', t, { meta: [dueText(t), t.nextStep && `Next: ${t.nextStep}`], tags: !t.done && isDate(t.due) ? [dayTag(t.due)] : [] }))),
-    addBox({ label: 'New task', make: text => store.add('tasks', { type: 'task', tab: tab.id, title: text, due: '', done: false }) }),
+    tasks.length > 0 && h('ul', { class: 'tasks' }, tasks.map(t => itemRow('tasks', t, { meta: [dueText(t), nextLine(t)], tags: !t.done && isDate(t.due) ? [dayTag(t.due)] : [] }))),
+    add && addBox({ label: 'New task', make: text => store.add('tasks', { type: 'task', tab: tab.id, title: text, due: '', done: false }) }),
     ideas.length > 0 && h('div', { class: 'import' }, h('h3', {}, 'Ideas for this tab'), h('ul', { class: 'dots' }, ideas.map(i => h('li', {}, h('a', { class: 'title', href: linkTo(tabFor('ideas', i), i) }, titleOf(i)))))));
 }
 
@@ -252,7 +240,7 @@ export function setUp(tab, title, item, text = 'Nothing here yet.') {
 }
 export const fieldsCard = (file, item, title, fields, ...more) => card(title,
   needs(item).length > 0 && h('div', { class: 'tags' }, needs(item).map(n => tag(`${n.tag}: ${n.text}`, { kind: 'need', name: 'alert' }))),
-  h('div', { class: 'fields' }, fields.map(f => field(file, item, f))), ...more);
+  h('div', { class: 'fields' }, fields.filter(f => f.key !== 'nextStep' || item.nextStep).map(f => field(file, item, f))), ...more);
 // A checklist to use again: checking works as usual, and one button clears it.
 export function reusable(tab, item, again) {
   const p = progressOf(item);

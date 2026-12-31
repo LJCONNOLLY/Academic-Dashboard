@@ -35,7 +35,7 @@ export function daysLabel(due, today = todayISO()) {
   if (n === 0) return 'Due today';
   if (n === 1) return 'Due tomorrow';
   if (n > 1) return `${n} days left`;
-  return n === -1 ? '1 day overdue' : `${-n} days overdue`;
+  return n === -1 ? 'Was due yesterday' : `Was due ${-n} days ago`;
 }
 
 export function formatStamp(iso) {

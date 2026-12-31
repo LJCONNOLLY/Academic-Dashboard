@@ -1,30 +1,33 @@
 /* Change a color here and it changes everywhere on the site. */
 :root {
-  /* The five colors, softened to clay and sand */
-  --sage: #567A5F;      /* saved, on track, calendar events */
-  --rose: #DDBFB3;      /* quiet lines */
-  --melon: #EFC4B0;     /* sunlit rock, open tab, today */
-  --sienna: #D08F75;    /* accents */
-  --brick: #A3563F;     /* terracotta: main buttons, urgent deadlines */
+  /* Sky, cream, and clay */
+  --sky: #C5DCEE;       /* headings, the next step, calendar events */
+  --sky-soft: #E4EFF7;  /* steps still ahead */
+  --sky-deep: #3E6E92;  /* finished steps and progress */
+  --page: #FAF5EA;      /* cream, behind everything */
+  --tag: #ECD4C8;       /* dusty clay: labels and dates */
+  --brick: #A3563F;     /* terracotta: main buttons, where you are now */
+  --sage: #567A5F;      /* checkmarks */
 
-  /* Lighter and darker versions of them, for surfaces, edges, and text */
-  --page: #F6E7DB;
-  --slab: #FFFBF6;      /* cards */
+  /* Lighter and darker versions, for surfaces, edges, and text */
+  --rose: #E3D6CB;      /* quiet lines */
+  --melon: #F1DFD5;     /* open tab, today */
+  --sienna: #D9B3A1;    /* accents */
+  --slab: #FFFFFF;      /* cards */
   --well: #FFFFFF;      /* boxes you type in */
-  --soft: #FAEDE3;      /* soft backgrounds */
-  --tag: #F5DCCD;
-  --edge: #D3A48F;      /* thin outlines */
+  --soft: #FAF5EA;      /* soft backgrounds */
+  --edge: #C9AFA1;      /* thin outlines */
   --brick-dark: #7E3F2E;
   --sage-dark: #3F5C47;
-  --line: #A1715F;      /* borders of boxes and buttons */
-  --ink: #3D2119;       /* all text */
+  --line: #8C7468;      /* borders of boxes and buttons */
+  --ink: #382B25;       /* all text */
 
   --font-head: "Young Serif", Georgia, serif;
   --font-body: "Atkinson Hyperlegible Next", Verdana, sans-serif;
   --radius: 22px;
-  --lift: 0 1px 2px rgb(126 63 46 / .1), 0 8px 24px rgb(126 63 46 / .13);
-  --lift-small: 0 1px 2px rgb(126 63 46 / .12), 0 4px 12px rgb(126 63 46 / .12);
-  --press: inset 0 1px 4px rgb(126 63 46 / .14);
+  --lift: 0 1px 2px rgb(56 43 37 / .06), 0 6px 20px rgb(56 43 37 / .07);
+  --lift-small: 0 1px 3px rgb(56 43 37 / .1);
+  --press: inset 0 1px 3px rgb(56 43 37 / .1);
   --nav-width: 17rem;
   --nav-narrow: 5rem;
 }

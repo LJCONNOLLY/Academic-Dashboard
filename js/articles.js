@@ -1,9 +1,12 @@
 import { store } from './store.js';
-import { h, icon, button, card, panel, toast } from './ui.js';
+import { nextLine } from './plan.js';
+import { h, button, card, toast } from './ui.js';
 import { change, BIG } from './wins.js';
 import { isDate } from './dates.js';
 import { STAGES, titleOf, fileOfKind } from './model.js';
 import { linkTo, tag, dayTag, needTags, dueText, byDue, addBox, taskCard, bar } from './fields.js';
+import { categoryPage, countWords } from './steps.js';
+import { formatDate, todayISO } from './dates.js';
 
 const num = n => Number(n).toLocaleString('en-US');
 export function goalText(a) {
@@ -34,7 +37,7 @@ function articleCard(tab, a) {
   a.status && h('p', { class: 'small' }, a.status),
   h('p', { class: 'small' }, `Goal: ${goalText(a)}`), h('p', { class: 'small' }, nowText(a)), progress(a), bar(a, { small: true }),
   dueText(a) && h('p', { class: 'small' }, dueText(a)),
-  a.nextStep && h('p', { class: 'small' }, h('strong', {}, 'Next: '), a.nextStep),
+  nextLine(a) && h('p', { class: 'small' }, nextLine(a)),
   h('div', { class: 'tags' }, isDate(a.due) && !a.done && a.stage !== 'Published' && dayTag(a.due), a.done && tag('Deadline met', { name: 'check' }), needTags(a)),
   h('div', { class: 'move' }, h('label', { for: id }, 'Move to'),
     h('select', { id, 'data-keep': id, 'aria-label': `Move ${titleOf(a)} to`, onchange: e => move(tab.file, a, e.target.value) }, STAGES.map(s => h('option', { value: s, selected: s === (a.stage || 'Idea') }, s)))));
@@ -61,14 +64,16 @@ export function articles(tab) {
   }));
   const rows = () => card(null, h('ul', { class: 'tasks' }, list.map(a => h('li', { class: a.done ? 'task done' : 'task' },
     h('div', { class: 'grow' }, h('a', { class: 'title', href: linkTo(tab, a) }, titleOf(a)),
-      h('p', { class: 'small' }, dueText(a) || 'No deadline yet'), a.nextStep && h('p', { class: 'small' }, `Next: ${a.nextStep}`), bar(a, { small: true }),
+      h('p', { class: 'small' }, dueText(a) || 'No deadline yet'), nextLine(a) && h('p', { class: 'small' }, nextLine(a)), bar(a, { small: true }),
       h('div', { class: 'tags' }, tag(a.stage || 'Idea'), isDate(a.due) && !a.done && a.stage !== 'Published' && dayTag(a.due), needTags(a)))))));
 
-  return [
-    panel(tab.name, null),
+  const open = list.filter(a => !a.done && a.stage !== 'Published'), soon = open.find(a => isDate(a.due) && a.due >= todayISO());
+  const add = (label, x = {}) => ({ label, ...x, make: title => { location.hash = linkTo(tab, store.add(file, { type: 'article', title, stage: 'Idea', due: '', done: false })); } });
+  return categoryPage(tab, { noun: 'article', plural: 'articles', start: add('Name your first article'),
+    overview: open.length ? `${countWords(open.length, 'article', 'articles')} in progress${soon ? `, the next one due ${formatDate(soon.due, { month: 'long', day: 'numeric' })}` : ''}.` : 'No articles in progress yet.', details: () => [
     card(null, addBox({ label: 'New article', make: title => { location.hash = linkTo(tab, store.add(file, { type: 'article', title, stage: 'Idea', due: '', done: false })); } })),
     h('div', { class: 'row', role: 'group', 'aria-label': 'View' }, pick('board', 'Board'), pick('list', 'List by deadline')),
     view === 'board' ? board() : list.length ? rows() : card(null, h('p', { class: 'empty' }, 'No articles yet.')),
     taskCard(tab),
-  ];
+  ] });
 }

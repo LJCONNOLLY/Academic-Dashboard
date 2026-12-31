@@ -13,7 +13,7 @@ export function makeExport() {
 
 // Which kind of value each field may hold, taken from the item pages.
 const FIELDS = Object.values(SCHEMA).flatMap(t => t.sections.flatMap(x => x.fields));
-const LISTS = new Set([...FIELDS.filter(f => f.type === 'list').map(f => f.key), 'steps', 'questionHistory', 'doneDates', 'skipDates']);
+const LISTS = new Set([...FIELDS.filter(f => f.type === 'list').map(f => f.key), 'steps', 'parts', 'questionHistory', 'doneDates', 'skipDates']);
 const NUMBERS = new Set([...FIELDS.filter(f => f.type === 'number').map(f => f.key), 'order']);
 const FLAGS = new Set(['done', 'hidden', 'needsDate', 'priority']);
 const DATES_ONLY = new Set(['doneDates', 'skipDates']);
@@ -25,7 +25,7 @@ function goodValue(k, v) {
   if (NUMBERS.has(k)) return typeof v === 'number' || typeof v === 'string' || v === null;
   return typeof v === 'string' || (v === null && k === 'file');
 }
-const goodItem = (file, i) => isObject(i) && typeof i.id === 'string' && /^[\w-]{1,100}$/.test(i.id) && !i.id.includes('--') && (file === 'settings' ? i.type === 'tab' && typeof i.name === 'string' && typeof i.kind === 'string' : Object.hasOwn(SCHEMA, i.type)) && JSON.stringify(i).length < 200000 && Object.entries(i).every(([k, v]) => flat(v) || Array.isArray(v) ? goodValue(k, v) : false);
+const goodItem = (file, i) => isObject(i) && typeof i.id === 'string' && /^[\w-]{1,100}$/.test(i.id) && !i.id.includes('--') && (file === 'settings' ? (i.type === 'focus' && typeof i.project === 'string') || i.type === 'tab' && typeof i.name === 'string' && typeof i.kind === 'string' : Object.hasOwn(SCHEMA, i.type)) && JSON.stringify(i).length < 200000 && Object.entries(i).every(([k, v]) => flat(v) || Array.isArray(v) ? goodValue(k, v) : false);
 
 // { added, changed, same, bad } or an error in plain words.
 export function readImport(text) {

@@ -1,11 +1,13 @@
 // The dissertation: question and its history, chapters, writing log, and committee meetings.
 import { store } from './store.js';
-import { h, icon, button, card, panel, toast } from './ui.js';
+import { nextLine } from './plan.js';
+import { h, icon, button, card, toast } from './ui.js';
 import { addDays, formatDate, isDate, todayISO } from './dates.js';
 import { CHAPTER, SCHEMA } from './model.js';
-import { parts, listCard, single, setUp, fieldsCard, stepsCard, taskCard, linkTo, tag, dayTag, dueText, removeWithUndo } from './fields.js';
+import { parts, listCard, single, setUp, fieldsCard, taskCard, linkTo, tag, dayTag, dueText, removeWithUndo } from './fields.js';
+import { categoryPage, countWords } from './steps.js';
 import { alsoWin } from './wins.js';
-import { timer, clearTimer } from './timer.js';
+import { timer, timerFor, clearTimer } from './timer.js';
 
 const MAIN = { id: 'dissertation-main', type: 'dissertation', title: '', question: '', questionHistory: [], docs: [] };
 const redraw = () => store.emit('change', { source: 'action' });
@@ -39,23 +41,23 @@ let historyOpen = false;
 
 /* ---- Writing log ---- */
 let showAll = false, byHand = false;
-function sessionForm(file, minutes, after, name) {
+export function sessionForm(file, minutes, after, name, about = '') {
   const f = (key, label, attrs) => { const id = `qa-${name}-${key}`; const el = h('input', { id, 'data-keep': id, ...attrs }); return [el, h('div', {}, h('label', { for: id }, label), el)]; };
   const [date, d] = f('date', 'Date', { type: 'date', value: todayISO(), required: true }), [mins, m] = f('minutes', 'Minutes', { type: 'number', min: 1, max: 1440, value: minutes ?? '', required: true, inputmode: 'numeric' });
-  const [words, w] = f('words', 'Words', { type: 'number', min: 0, value: '', inputmode: 'numeric' }), [note, n] = f('note', 'Short note', { type: 'text', maxlength: 300, autocomplete: 'off' });
+  const [words, w] = f('words', 'Words', { type: 'number', min: 0, value: '', inputmode: 'numeric' }), [note, n] = f('note', 'Short note', { type: 'text', maxlength: 300, autocomplete: 'off', value: about });
   return h('form', { class: 'fields', onsubmit: e => {
     e.preventDefault();
     const item = { type: 'session', date: date.value, minutes: Number(mins.value), words: words.value === '' ? '' : Number(words.value), note: note.value.trim() };
     document.activeElement?.blur();
     after(); const made = store.add(file, item); toast('Added to the writing log.');
-    alsoWin(made, 'session', `Wrote for ${item.minutes} minutes${item.words ? `, ${num(item.words)} words` : ''}`, 'exams');
+    alsoWin(made, 'session', `${name === 'home' ? 'Worked' : 'Wrote'} for ${item.minutes} minutes${item.words ? `, ${num(item.words)} words` : ''}${name === 'home' && item.note ? `: ${item.note}` : ''}`, 'exams');
   } }, d, m, w, n, h('div', { class: 'row wide' }, h('button', { class: 'btn btn-main', type: 'submit' }, 'Add to the log'), button('Cancel', () => { after(); redraw(); })));
 }
 function log(tab, sessions) {
   const today = todayISO(), week = sessions.filter(s => s.date > addDays(today, -7) && s.date <= today), sum = k => week.reduce((n, s) => n + (Number(s[k]) || 0), 0);
   const list = showAll ? sessions : sessions.slice(0, 10);
   return [
-    card('Writing timer', timer({ what: 'writing', choices: [25], done: spent => [h('p', {}, `${spent} ${spent === 1 ? 'minute' : 'minutes'} of writing. Add it to the log?`), sessionForm(tab.file, spent, clearTimer, 'timed')] })),
+    card('Writing timer', timer({ what: 'writing', choices: [25], done: spent => [h('p', {}, `${spent} ${spent === 1 ? 'minute' : 'minutes'} of writing. Add it to the log?`), sessionForm(tab.file, spent, clearTimer, 'timed', timerFor('writing')?.note)] })),
     card('Writing log', h('p', {}, h('strong', {}, 'Last 7 days: '), `${num(sum('minutes'))} minutes, ${num(sum('words'))} words, ${week.length} ${week.length === 1 ? 'session' : 'sessions'}`),
       byHand ? sessionForm(tab.file, '', () => { byHand = false; }, 'hand') : button('Add a session by hand', () => { byHand = true; redraw(); document.getElementById('qa-hand-minutes')?.focus(); }, { name: 'plus', 'data-keep': 'by-hand' }),
       list.length ? h('ul', { class: 'tasks' }, list.map(s => h('li', { class: 'task' }, h('div', { class: 'grow' }, h('a', { class: 'title', href: linkTo(tab, s), 'data-keep': `a-${s.id}` }, formatDate(s.date) || 'No date'),
@@ -69,13 +71,14 @@ export function dissertation(tab) {
   const all = store.items(tab.file), of = type => all.filter(i => i.type === type), d = single(tab, MAIN.id), [details, docs] = SCHEMA.dissertation.sections;
   const chapters = of('chapter').sort((a, b) => (a.order || 999) - (b.order || 999) || (a.createdAt || '').localeCompare(b.createdAt || '')), finished = chapters.filter(c => c.done || c.status === 'Finished').length;
   const names = Object.fromEntries(CHAPTER.map(o => (Array.isArray(o) ? o : [o, o])));
-  return [panel(tab.name, d?.title || null), ...parts(tab, [
-    ['overview', 'Overview', () => (d ? [question(tab.file, d), stepsCard(tab.file, d, 'Steps to finish the dissertation'), fieldsCard(tab.file, d, 'Title, next step, and notes', details.fields), fieldsCard(tab.file, { ...d, needsInfo: '' }, 'Google Docs', docs.fields), taskCard(tab)]
+  return categoryPage(tab, { noun: 'chapter', plural: 'chapters and projects', start: { label: 'Name your first chapter', make: title => { location.hash = linkTo(tab, store.add(tab.file, { type: 'chapter', title, order: 1, due: '', wordsNow: '', wordGoal: '', done: false })); } },
+    overview: chapters.length ? `${finished} of ${countWords(chapters.length, 'chapter', 'chapters')} finished.` : 'One long project, taken one step at a time.', details: () => parts(tab, [
+    ['overview', 'Overview', () => (d ? [question(tab.file, d), fieldsCard(tab.file, d, 'Title and notes', details.fields), fieldsCard(tab.file, { ...d, needsInfo: '' }, 'Google Docs', docs.fields), taskCard(tab)]
       : [setUp(tab, 'Dissertation', MAIN), taskCard(tab)])],
     ['chapters', 'Chapters', () => [listCard(tab, chapters.length ? `Chapters (${finished} of ${chapters.length} finished)` : 'Chapters', chapters, { type: 'chapter', label: 'New chapter', make: { order: chapters.length + 1, due: '', wordsNow: '', wordGoal: '' },
-      row: c => ({ meta: [(c.wordsNow || c.wordGoal) && `${num(c.wordsNow)}${c.wordGoal ? ` of ${num(c.wordGoal)}` : ''} words`, dueText(c), c.nextStep && `Next: ${c.nextStep}`], tags: [c.order && tag(`Chapter ${c.order}`), tag(names[c.status || '']), !c.done && isDate(c.due) && dayTag(c.due)] }) })]],
+      row: c => ({ meta: [(c.wordsNow || c.wordGoal) && `${num(c.wordsNow)}${c.wordGoal ? ` of ${num(c.wordGoal)}` : ''} words`, dueText(c), nextLine(c)], tags: [c.order && tag(`Chapter ${c.order}`), tag(names[c.status || '']), !c.done && isDate(c.due) && dayTag(c.due)] }) })]],
     ['log', 'Writing log', () => log(tab, of('session').sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || '')))],
     ['committee', 'Committee meetings', () => [listCard(tab, 'Committee meetings', of('committee').sort((a, b) => (b.start || '9999').localeCompare(a.start || '9999')), { type: 'committee', label: 'New committee meeting', make: { start: '' },
       row: m => ({ meta: [isDate(m.start) && `${formatDate(m.start)}${m.dueTime ? ', ' + m.dueTime : ''}`, m.decisions && `Decided: ${m.decisions.slice(0, 160)}`] }) })]],
-  ])];
+  ]) });
 }

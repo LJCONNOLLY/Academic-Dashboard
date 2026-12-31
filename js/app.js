@@ -1,9 +1,12 @@
 // The frame around every page: left menu, save status, and page switching.
 import { store } from './store.js';
 import { h, icon, button } from './ui.js';
-import { visibleTabs, allTabs } from './tabs.js';
-import { upcomingCounts, findAnywhere } from './model.js';
-import { itemPage } from './fields.js';
+import { visibleTabs, allTabs, isMain, MAIN_KINDS } from './tabs.js';
+import { findAnywhere } from './model.js';
+import { focus, projectOf, isProject } from './plan.js';
+import { itemPage } from './itempage.js';
+import { track } from './steps.js';
+import { everything } from './everything.js';
 import { home } from './home.js';
 import { winsPage } from './winpage.js';
 import { articles } from './articles.js';
@@ -30,6 +33,7 @@ const STATUS = {
   saving: ['sync', 'Saving'], saved: ['check', 'Saved'], offline: ['cloud', 'Offline'], error: ['alert', 'Error'],
 };
 const EXTRA = [
+  { id: 'everything', name: 'Everything else', icon: 'list' },
   { id: 'guide', name: 'Guide', icon: 'question' },
   { id: 'trash', name: 'Trash', icon: 'trash' },
   { id: 'site-settings', name: 'Settings', icon: 'settings' },
@@ -37,9 +41,9 @@ const EXTRA = [
 const OTHER = [...EXTRA, { id: 'search', name: 'Search' }];
 // Extra cards on the pages of some kinds of items.
 const EXTRAS = { repeat: repeatPage, project: projectPage, practice: practicePage, idea: ideaPage };
-const BUILT = { home, calendar, wins: winsPage, teaching, course, dissertation, exams, articles, conferences, opportunities, center, jobs, ideas, custom, guide, trash: pages.trash, 'site-settings': settings, search: () => search(query) };
+const BUILT = { home, calendar, wins: winsPage, teaching, course, dissertation, exams, articles, conferences, opportunities, center, jobs, ideas, custom, everything, guide, trash: pages.trash, 'site-settings': settings, search: () => search(query) };
 
-let nav, main, statusBox, banner, menuBtn, frame, shownPage, shownDay;
+let trackBox, nav, main, statusBox, banner, menuBtn, frame, shownPage, shownDay;
 
 // Addresses look like #articles or #articles--item-id.
 const parts = () => location.hash.slice(1).split('--');
@@ -59,20 +63,21 @@ function drawSearch() {
 }
 
 /* ---- Left menu ---- */
-function navLink(tab, count, current) {
-  const words = count ? `${count} ${count === 1 ? 'deadline' : 'deadlines'} in the next 14 days` : '';
+function navLink(tab, current) {
   return h('li', {}, h('a', {
     href: `#${tab.id}`, 'aria-current': tab.id === current ? 'page' : null,
-    'data-keep': `nav-${tab.id}`, title: words ? `${tab.name}: ${words}` : tab.name,
+    'data-keep': `nav-${tab.id}`, title: tab.name,
     onclick: () => closeMenu(false),
-  }, icon(tab.icon), h('span', { class: 'nav-name' }, tab.name),
-  count ? h('span', { class: 'count' }, h('span', { 'aria-hidden': 'true' }, String(count)), h('span', { class: 'sr' }, words)) : null));
+  }, icon(tab.icon), h('span', { class: 'nav-name' }, tab.name)));
 }
 
+// More stays closed unless you open it or are on one of its pages.
+let moreOpen = null;
 function drawNav() {
-  const current = route(), counts = upcomingCounts();
+  const current = route(), shown = visibleTabs(), mains = MAIN_KINDS.map(k => shown.find(t => t.kind === k)).filter(Boolean);
+  const open = moreOpen ?? !mains.some(t => t.id === current);
   const groups = new Map();
-  for (const t of visibleTabs()) {
+  for (const t of shown.filter(t => !isMain(t))) {
     if (!groups.has(t.group)) groups.set(t.group, []);
     groups.get(t.group).push(t);
   }
@@ -91,9 +96,11 @@ function drawNav() {
           drawNav();
         },
       }, icon('collapse'))),
-    ...[...groups].map(([name, tabs]) => h('section', {}, h('h2', {}, name || 'More'),
-      h('ul', {}, tabs.map(t => navLink(t, counts[t.id], current))))),
-    h('section', { class: 'nav-end' }, h('h2', {}, 'Manage'), h('ul', {}, EXTRA.map(t => navLink(t, 0, current))))));
+    h('ul', {}, mains.map(t => navLink(t, current))),
+    h('button', { type: 'button', class: 'nav-more', 'aria-expanded': String(open), 'aria-controls': 'nav-rest', title: 'More', 'data-keep': 'nav-more', onclick: () => { moreOpen = !open; drawNav(); } }, icon('down'), h('span', { class: 'nav-name' }, 'More')),
+    h('div', { id: 'nav-rest', hidden: !open },
+      [...groups].map(([name, tabs]) => h('section', {}, h('h2', {}, name || 'More'), h('ul', {}, tabs.map(t => navLink(t, current))))),
+      h('section', { class: 'nav-end' }, h('h2', {}, 'Manage'), h('ul', {}, EXTRA.map(t => navLink(t, current)))))));
   nav.scrollTop = scroll;
 }
 
@@ -157,7 +164,7 @@ function layOut(items, fresh) {
   shownItems = items;
   const columns = 1 + wide.filter(m => m.matches).length, runs = [];
   for (const el of items.flat(Infinity).filter(Boolean)) {
-    const small = el.matches('.card') && !el.querySelector(FULL) && !el.matches('.folders-wrap');
+    const small = el.matches('.card') && !el.querySelector(FULL);
     if (small && Array.isArray(runs.at(-1))) runs.at(-1).push(el); else runs.push(small ? [el] : el);
   }
   const old = places; places = [];
@@ -181,6 +188,12 @@ for (const m of wide) m.addEventListener('change', () => {
   // Moves the same cards, so nothing typed or opened is lost.
   const at = document.activeElement; layOut(shownItems, true); if (at?.isConnected && at !== document.activeElement) at.focus({ preventScroll: true });
 });
+// The bar shows the project this page is about, or your focus everywhere else.
+function drawTrack() {
+  const id = route(), tab = allTabs().find(t => t.id === id), found = tab && parts()[1] && findAnywhere(parts()[1]);
+  const own = found && isProject(found.item) ? { ...found, tab } : tab && tab.kind !== 'home' ? projectOf(tab) : null;
+  keepFocus(trackBox, () => trackBox.replaceChildren(track(own || focus(), { own: !!own, date: !own && id !== 'home' })));
+}
 let pendingDraw = false, pressing = false, dragging = false;
 // Never redraw under someone's fingers: wait for typing, presses, and drags to end.
 const busy = () => typing() || pressing || dragging;
@@ -201,6 +214,7 @@ function drawPage() {
     draw();
     scrollTo(0, 0);
   } else keepFocus(main, draw);
+  drawTrack();
   document.title = `${(tab || OTHER.find(t => t.id === id)).name} | Dashboard 2027`;
 }
 
@@ -248,11 +262,12 @@ function drawFrame() {
   main = h('main', { id: 'main', tabindex: '-1' });
   statusBox = h('div', { role: 'status' });
   banner = h('div', { class: 'banners' });
+  trackBox = h('div', { class: 'track-box' });
   menuBtn = h('button', { type: 'button', class: 'btn btn-plain only-phone', 'aria-controls': 'nav', onclick: openMenu }, icon('menu'), 'Menu');
   frame = h('div', { class: local.get(NARROW) ? 'frame narrow' : 'frame' },
     h('a', { class: 'skip', href: '#main', onclick: e => { e.preventDefault(); main.focus(); } }, 'Skip to content'),
     nav, h('div', { class: 'scrim', onclick: () => closeMenu() }),
-    h('div', { class: 'page' }, h('div', { class: 'topbar' }, menuBtn, drawSearch(), statusBox), banner, main));
+    h('div', { class: 'page' }, h('div', { class: 'topbar' }, menuBtn, drawSearch(), statusBox), banner, trackBox, main));
   app.replaceChildren(frame);
   drawNav(); drawPage(); drawStatus(); syncInert();
 }
@@ -264,7 +279,7 @@ store.addEventListener('change', e => {
   drawNav();
   drawStatus();
   const { source } = e.detail;
-  if (source === 'typing' || (source === 'remote' && busy())) { pendingDraw = true; return; }
+  if (source === 'typing' || (source === 'remote' && busy())) { pendingDraw = true; if (source === 'typing') drawTrack(); return; }
   drawPage();
 });
 addEventListener('pointerdown', () => { pressing = true; }, true);
@@ -274,6 +289,7 @@ addEventListener('dragend', () => { dragging = false; pressing = false; }, true)
 setInterval(() => { if (pendingDraw && frame?.isConnected && !busy()) drawPage(); }, 300);
 addEventListener('hashchange', () => {
   if (!frame?.isConnected) return;
+  moreOpen = null;
   drawNav(); drawPage();
   if (document.activeElement !== searchBox) main.querySelector('h1')?.focus({ preventScroll: true });
 });

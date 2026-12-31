@@ -61,5 +61,10 @@ exports.connect = async (page, url) => {
   await page.evaluate(token => localStorage.setItem('acdash.connection', JSON.stringify({ token, owner: 'tester', repo: 'sample-data' })), exports.TOKEN);
   await page.reload(); await page.waitForSelector('nav', { state: 'attached' });
 };
+// Pages keep most things closed. This opens Details and the other sections.
+exports.reveal = async page => {
+  await page.waitForSelector('main h1');
+  for (let b; await (b = page.locator('.disclose[aria-expanded=false]')).count();) await b.first().click();
+};
 exports.saved = page => page.waitForFunction(() => document.querySelector('.status')?.textContent === 'Saved' &&
   Object.keys(localStorage).filter(k => k.startsWith('acdash.file.')).every(k => { const f = JSON.parse(localStorage[k]); return !f.items || JSON.stringify(f.items) === JSON.stringify(f.base); }), null, { timeout: 20000 });

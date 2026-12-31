@@ -1,10 +1,10 @@
 // Lets the site open without internet. It stores only the site's own code,
 // never your data, and always prefers the newest version when online.
-const CACHE = 'acdash-code-v8';
+const CACHE = 'acdash-code-v9';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'css/tokens.css', 'css/app.css',
-  'js/app.js', 'js/articles.js', 'js/calendar.js', 'js/cheer.js', 'js/conferences.js', 'js/connect.js', 'js/course.js', 'js/data.js', 'js/dates.js', 'js/dissertation.js', 'js/exams.js', 'js/fields.js', 'js/folders.js', 'js/github.js', 'js/guide.js', 'js/home.js', 'js/local.js', 'js/merge.js', 'js/model.js', 'js/more.js', 'js/opportunities.js', 'js/pages.js', 'js/scene.js', 'js/search.js', 'js/settings.js', 'js/starters.js', 'js/store.js', 'js/tabs.js', 'js/teaching.js', 'js/timeline.js', 'js/timer.js', 'js/ui.js', 'js/vault.js', 'js/winpage.js', 'js/wins.js', 'js/words.js', 'js/zotero.js',
+  'js/app.js', 'js/articles.js', 'js/calendar.js', 'js/cheer.js', 'js/conferences.js', 'js/connect.js', 'js/course.js', 'js/data.js', 'js/dates.js', 'js/dissertation.js', 'js/everything.js', 'js/exams.js', 'js/fields.js', 'js/github.js', 'js/guide.js', 'js/home.js', 'js/itempage.js', 'js/local.js', 'js/merge.js', 'js/model.js', 'js/more.js', 'js/opportunities.js', 'js/pages.js', 'js/plan.js', 'js/scene.js', 'js/search.js', 'js/settings.js', 'js/starters.js', 'js/steps.js', 'js/store.js', 'js/tabs.js', 'js/teaching.js', 'js/timeline.js', 'js/timer.js', 'js/ui.js', 'js/vault.js', 'js/winpage.js', 'js/wins.js', 'js/words.js', 'js/zotero.js',
   'fonts/young-serif-latin-400-normal.woff2', 'fonts/young-serif-latin-ext-400-normal.woff2',
   'fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2', 'fonts/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',

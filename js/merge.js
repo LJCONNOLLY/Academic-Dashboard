@@ -36,6 +36,8 @@ export function mergeItems(base, local, remote) {
       if (sameContent(l, r)) items.push(newer(l, r));
       else if (b && same(l, b)) items.push(r);
       else if (b && same(r, b)) items.push(l);
+      // Your focus is a simple choice, so the latest one wins.
+      else if (r.type === 'focus') items.push(newer(l, r));
       else { items.push(r); conflicts.push({ itemId: id, mine: l }); }
     } else if (l) {
       // Missing from the saved list. New here, or edited here since: keep it.

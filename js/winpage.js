@@ -1,4 +1,4 @@
-// The Wins tab, and the smaller version of it on Home.
+// The Wins tab.
 import { store } from './store.js';
 import { h, icon, button, card, panel, toast } from './ui.js';
 import { todayISO, formatDate, isDate } from './dates.js';
@@ -32,33 +32,25 @@ const taps = () => h('div', { class: 'taps', role: 'group', 'aria-label': 'Every
   button(titleOf(b), () => logWin({ title: titleOf(b), area: b.area, size: SMALL }), { name: 'plus', 'data-keep': `tap-${b.id}`, 'aria-label': `Log a win: ${titleOf(b)}` })));
 
 const options = (list, now) => list.map(([v, l]) => h('option', { value: v, selected: v === now }, l));
-function logForm(full) {
+function logForm() {
   const title = h('input', { id: 'qa-win', 'data-keep': 'qa-win', autocomplete: 'off', maxlength: 300, required: true });
   const area = h('select', { id: 'qa-win-area', 'data-keep': 'qa-win-area' }, options(WIN_AREAS, 'writing'));
-  const date = full && h('input', { id: 'qa-win-date', 'data-keep': 'qa-win-date', type: 'date', value: todayISO(), min: '2000-01-01', max: todayISO() });
+  const date = h('input', { id: 'qa-win-date', 'data-keep': 'qa-win-date', type: 'date', value: todayISO(), min: '2000-01-01', max: todayISO() });
   return h('form', { class: 'quick', 'aria-label': 'Log a win', onsubmit: e => {
     e.preventDefault();
-    const text = title.value.trim(), day = date && isDate(date.value) ? date.value : todayISO(), big = size;
+    const text = title.value.trim(), day = isDate(date.value) ? date.value : todayISO(), big = size;
     if (!text) return;
-    title.value = ''; if (date) date.value = todayISO();
+    title.value = ''; date.value = todayISO();
     size = SMALL;
-    if (date) year = Math.max(FIRST, Number(day.slice(0, 4)));
+    year = Math.max(FIRST, Number(day.slice(0, 4)));
     logWin({ title: text, area: area.value, size: big, date: day });
     if (big === BIG) document.querySelector('.timeline-art')?.scrollIntoView({ block: 'nearest' });
   } },
-  h('div', { class: 'grow' }, h('label', { for: 'qa-win' }, full ? 'What did you get done?' : 'Something else'), title),
+  h('div', { class: 'grow' }, h('label', { for: 'qa-win' }, 'What did you get done?'), title),
   h('div', {}, h('label', { for: 'qa-win-area' }, 'Type'), area),
-  date && h('div', {}, h('label', { for: 'qa-win-date' }, 'Date'), date),
+  h('div', {}, h('label', { for: 'qa-win-date' }, 'Date'), date),
   h('fieldset', { class: 'sizes' }, h('legend', {}, 'How big?'), WIN_SIZES.map(([v, l]) => button(l, e => { size = v; for (const b of e.currentTarget.parentElement.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === e.currentTarget)); }, { 'aria-pressed': String(v === size), 'data-keep': `size-${v}` }))),
   h('button', { class: 'btn btn-main', type: 'submit' }, 'Log it'));
-}
-
-/* ---- Home ---- */
-export function winsCard(tab, today = todayISO()) {
-  const y = thisYear(today), mine = winsOf(y);
-  return h('section', { class: 'card wins-card' },
-    h('div', { class: 'widget-head' }, h('h2', {}, 'What did you get done today?'), h('a', { href: linkTo(tab), 'data-keep': 'all-wins' }, 'All wins')),
-    taps(), logForm(false), h('a', { class: 'btn btn-plain phone-more', href: linkTo(tab) }, 'Log something bigger'), timeline({ year: y, wins: mine, goals: ahead(y, today), today, small: true }));
 }
 
 /* ---- Changing the everyday buttons ---- */
@@ -90,7 +82,7 @@ export function winsPage(tab) {
   return [
     panel(tab.name, 'Small efforts add layers. Milestones stand on top.'),
     h('section', { class: 'card' }, h('div', { class: 'full-width widget-head' }, h('h2', {}, 'Log a win'), button(editing ? 'Done changing buttons' : 'Change these buttons', () => { editing = !editing; redraw(); }, { 'aria-expanded': String(editing), 'data-keep': 'edit-taps' })),
-      taps(), editing && editor(), logForm(true)),
+      taps(), editing && editor(), logForm()),
     h('section', { class: 'card' }, h('div', { class: 'widget-head' }, h('h2', {}, `Your ${y}`),
       years.length > 1 && h('div', { class: 'row', role: 'group', 'aria-label': 'Year' }, years.map(n => button(String(n), () => { year = n; redraw(); }, { 'aria-pressed': String(n === y), 'data-keep': `year-${n}` })))),
       timeline({ year: y, wins: mine, goals: next, today, small: false }),

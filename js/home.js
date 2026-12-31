@@ -1,132 +1,66 @@
-import { store } from './store.js';
-import { h, s, icon, button, card, toast } from './ui.js';
+// Home answers one question: what do I do next?
+import { h, icon, button, panel } from './ui.js';
 import { scene } from './scene.js';
-import { todayISO, hourNow, formatLong, formatDate, daysBetween, addDays } from './dates.js';
-import { visibleTabs, tabFor as tabOf, NO_TASKS } from './tabs.js';
-import { allDates, upcoming, overdue, crunches, possibleCrunches, allNeeds, stepsOf, titleOf, monthName, tabOfKind } from './model.js';
-import { linkTo, tag, dayTag, priorities, togglePriority, taskCard, dueText } from './fields.js';
-import { calendarEvents, siteDates, feedNotices } from './calendar.js';
-import { folder } from './folders.js';
-import { winsCard } from './winpage.js';
+import { todayISO, formatDate, daysBetween } from './dates.js';
+import { upcoming, overdue, progressOf, stepsOf, titleOf, tabOfKind } from './model.js';
+import { linkTo, addBox, pickDate, setDone } from './fields.js';
+import { focus, projectOf, categories, currentPart, currentStep, nextText } from './plan.js';
+import { checkStep, firstStep, focusMenu } from './steps.js';
+import { sessionForm } from './dissertation.js';
+import { timer, timerFor, startTimer, clearTimer } from './timer.js';
 
-const NOT_WORK = new Set(['home', 'calendar', 'wins']);
-const span = d => (d.end && d.end !== d.date ? `${formatDate(d.date)} to ${formatDate(d.end)}` : formatDate(d.date));
-
-function dateRow(d) {
-  return h('li', { class: d.committed ? 'date-row' : 'date-row optional' },
-    h('span', { class: 'numeral', 'aria-hidden': 'true' }, String(Number(d.date.slice(8)))),
-    h('div', { class: 'grow' },
-      h('a', { class: 'title', href: linkTo(d.tab, d.item), 'data-keep': `d-${d.what}-${d.item.id}` }, titleOf(d.item)),
-      h('p', {}, `${d.what === 'Due' ? '' : d.what + ': '}${span(d)}${d.item.dueTime ? ', ' + d.item.dueTime : ''}`),
-      h('div', { class: 'tags' }, dayTag(d.date, d), d.tab && tag(d.tab.name), !d.committed && tag('Optional', { kind: 'optional' }))));
+/* ---- One large card ---- */
+let last = null, pressed = 0;
+// A double click finishes one step, not two.
+function finishStep(file, id, step) {
+  if (Date.now() - pressed < 600) return;
+  pressed = Date.now();
+  checkStep(file, id, step);
+}
+function nextCard() {
+  const f = focus();
+  const frame = (key, title, ...kids) => { const fresh = last !== null && last !== key; last = key; return h('section', { class: 'next-card' }, scene(), h('div', { class: fresh ? 'next-body arrive' : 'next-body' }, h('h1', { tabindex: '-1' }, title), ...kids, h('div', { class: 'phone-pick' }, focusMenu('focus-pick-phone')))); };
+  if (!f) return frame('none', 'Do this next', h('p', { class: 'next-step' }, 'Choose one project to begin with.'), h('p', {}, 'Open any category below and add a project. Its steps will show here, one at a time.'));
+  const { file, item, tab } = f, step = currentStep(item), part = currentPart(item), where = h('p', { class: 'next-where' }, h('a', { href: linkTo(tab, item), 'data-keep': 'next-project' }, titleOf(item)), part.id ? `, ${part.name}` : '');
+  const running = timerFor('writing');
+  const log = running && h('div', { class: 'next-timer' }, timer({ what: 'writing', choices: [25], done: spent => [h('p', {}, `${spent} ${spent === 1 ? 'minute' : 'minutes'} done. Add it to your writing log?`), sessionForm(tabOfKind('dissertation')?.file || 'dissertation', spent, clearTimer, 'home', running.note)] }));
+  if (item.done || !step) return frame(`done-${item.id}`, item.done ? 'That one is finished' : 'Every step is done', h('p', { class: 'next-step' }, titleOf(item)),
+    !stepsOf(item).length && !item.done ? firstStep(file, item) : h('p', {}, 'Take a breath. Then pick what you want to work on next.'),
+    h('div', { class: 'row' }, !item.done && stepsOf(item).length > 0 && button('Mark the project complete', () => setDone(file, item, true), { kind: 'main', 'data-keep': 'finish' })), log);
+  return frame(step.id, 'Do this next', h('p', { class: 'next-step' }, step.text || 'Untitled step'), where,
+    h('div', { class: 'row next-row' }, button('Done', () => finishStep(file, item.id, step.id), { kind: 'main', name: 'check', class: 'btn btn-main btn-big', 'data-keep': 'next-done', 'aria-label': `Done: ${step.text || 'this step'}` }),
+      !running && button('Start 25 minutes', () => startTimer('writing', 25, step.text), { name: 'clock', class: 'btn btn-plain btn-big', 'data-keep': 'next-timer' })), log);
+}
+// A project without steps gets the question instead of an empty card.
+function emptyCard(f) {
+  const { file, item } = f;
+  last = `first-${item.id}`;
+  return h('section', { class: 'next-card' }, scene(), h('div', { class: 'next-body' }, h('h1', { tabindex: '-1' }, 'Do this next'), h('p', { class: 'next-where' }, titleOf(item)), firstStep(file, item), h('div', { class: 'phone-pick' }, focusMenu('focus-pick-phone'))));
 }
 
-function quickAdd() {
-  const title = h('input', { id: 'qa-title', required: true, autocomplete: 'off', 'data-keep': 'qa-title', maxlength: 500 });
-  const due = h('input', { id: 'qa-due', type: 'date', value: picked || '', 'data-keep': 'qa-due' });
-  const where = h('select', { id: 'qa-tab', 'data-keep': 'qa-tab' }, visibleTabs().filter(t => !NO_TASKS.has(t.kind)).map(t => h('option', { value: t.id }, t.name)));
-  return h('form', {
-    class: 'quick', 'aria-label': 'Quick add', onsubmit: e => {
-      e.preventDefault();
-      const text = title.value.trim(), date = due.value, tab = where.value;
-      if (!text) return;
-      title.value = ''; due.value = '';
-      store.add('tasks', { type: 'task', tab, title: text, due: date, done: false });
-      toast('Task added.');
-    },
-  },
-  h('div', { class: 'grow' }, h('label', { for: 'qa-title' }, 'New task'), title),
-  h('div', {}, h('label', { for: 'qa-tab' }, 'Tab'), where),
-  h('div', {}, h('label', { for: 'qa-due' }, 'Due date (optional)'), due),
-  h('button', { class: 'btn btn-main', type: 'submit' }, 'Add'));
+/* ---- One calm card for each category ---- */
+function category(tab) {
+  const p = projectOf(tab), pct = p && progressOf(p.item), next = p && nextText(p.item), fill = h('span', { class: 'fill' });
+  fill.style.width = `${pct?.pct || 0}%`;
+  return h('li', {}, h('a', { class: 'cat', href: linkTo(tab), 'data-keep': `cat-${tab.id}` },
+    h('span', { class: 'cat-name' }, h('span', { class: 'cat-icon' }, icon(tab.icon)), tab.name),
+    h('span', { class: 'cat-bar' }, h('span', { class: 'meter', 'aria-hidden': 'true' }, fill), h('span', { class: 'cat-count' }, pct ? `${pct.done} of ${pct.total}` : 'No steps yet')),
+    h('span', { class: 'cat-next' }, !p ? 'Add your first project' : next ? [h('strong', {}, 'Next: '), next] : pct ? 'Every step is done' : 'Choose a first step'),
+    p && titleOf(p.item) !== tab.name && h('span', { class: 'cat-project' }, titleOf(p.item))));
 }
 
-/* ---- This week: pick a day, see what is on it, add to it ---- */
-let picked = null, weekShift = 0;
-const redraw = () => store.emit('change', { source: 'action' });
-function weekCard(today) {
-  const first = addDays(today, weekShift * 7 - new Date(`${today}T12:00:00Z`).getUTCDay()), days = Array.from({ length: 7 }, (_, i) => addDays(first, i));
-  const all = [...calendarEvents(), ...siteDates()], on = d => all.filter(e => e.from <= d && e.to >= d).sort((a, b) => a.sort.localeCompare(b.sort));
-  const shown = days.includes(picked) ? picked : days.includes(today) ? today : null, items = shown ? on(shown) : [];
-  const choose = d => { picked = d; const box = document.getElementById('qa-due'); if (box) box.value = d; redraw(); };
-  const move = n => { weekShift += n; picked = null; const box = document.getElementById('qa-due'); if (box) box.value = ''; redraw(); };
-  return h('section', { class: 'card week-card' },
-    h('div', { class: 'widget-head' }, h('h2', {}, weekShift === 0 ? 'This week' : `Week of ${formatDate(first, { month: 'long', day: 'numeric' })}`),
-      weekShift !== 0 && button('Back to today', () => move(-weekShift), { 'data-keep': 'week-now' })),
-    h('div', { class: 'strip' },
-      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Week before', 'data-keep': 'week-back', onclick: () => move(-1) }, icon('collapse')),
-      days.map(d => { const list = on(d), n = list.length; return h('button', { type: 'button', class: d === today ? 'strip-day is-today' : 'strip-day', 'aria-pressed': String(d === shown), 'data-keep': `strip-${d}`,
-        'aria-label': `${formatDate(d, { weekday: 'short', day: 'numeric' }).replace(/^(\d+) (\w+)$/, '$2 $1')}, ${formatDate(d, { month: 'long' })}, ${n ? `${n} ${n === 1 ? 'item' : 'items'}` : 'nothing scheduled'}${d === today ? ', today' : ''}`, onclick: () => choose(d) },
-        h('span', {}, formatDate(d, { weekday: 'short' })), ' ', h('strong', {}, String(Number(d.slice(8)))),
-        h('span', { class: 'pips', 'aria-hidden': 'true' }, list.slice(0, 4).map(e => h('i', { class: `pip pip-${e.look}` })))); }),
-      h('button', { type: 'button', class: 'icon-btn flip', 'aria-label': 'Week after', 'data-keep': 'week-next', onclick: () => move(1) }, icon('collapse'))),
-    feedNotices().map(x => h('p', { class: 'notice small' }, icon('alert'), h('span', { class: 'grow' }, x))),
-    h('div', { class: 'day-box' }, !shown ? h('p', {}, 'Choose a day.')
-      : [h('h3', {}, shown === today ? 'Today' : formatDate(shown, { weekday: 'long', month: 'long', day: 'numeric' })),
-        items.length ? h('ul', { class: 'dots' }, items.map(e => h('li', {}, e.href ? h('a', { class: 'title', href: e.href }, e.title) : h('strong', {}, e.title),
-          h('p', { class: 'small' }, (e.look === 'event' ? [e.time ? `${e.time} to ${e.until}` : 'All day', e.where] : [e.what, e.time, e.where]).filter(Boolean).join(', ')))))
-          : h('p', {}, shown === today ? 'Nothing scheduled today.' : 'Nothing scheduled on this day.')]),
-    quickAdd());
+/* ---- One line for the next deadline ---- */
+const ahead = n => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
+function deadline() {
+  const today = todayISO(), next = upcoming(today).find(d => d.kind === 'deadline' && d.committed), mine = focus()?.item.id, late = overdue(today).filter(d => d.item.due === d.date).sort((a, b) => (b.item.id === mine) - (a.item.id === mine));
+  return h('div', { class: 'one-line' }, icon('calendar'), h('div', { class: 'grow' },
+    h('p', {}, next ? [h('strong', {}, 'Next deadline: '), h('a', { href: linkTo(next.tab, next.item), 'data-keep': 'next-deadline' }, titleOf(next.item)), `, ${formatDate(next.date, { weekday: 'long', month: 'long', day: 'numeric' })}, ${ahead(daysBetween(today, next.date))}.`] : 'No deadlines ahead.'),
+    late.length > 0 && h('p', { class: 'late-line' }, h('a', { href: linkTo(late[0].tab, late[0].item) }, titleOf(late[0].item)), ` was due ${formatDate(late[0].date, { month: 'long', day: 'numeric' })}. `, pickDate(late[0].file, late[0].item), late.length > 1 && h('a', { href: '#everything' }, `See ${late.length - 1} more`))));
 }
 
-/* ---- Small number tiles ---- */
-function tiles(dates, missing, today) {
-  const soon = dates.filter(d => d.committed && daysBetween(today, d.date) <= 14).length;
-  const steps = store.all().filter(({ item }) => !item.done).flatMap(({ item }) => stepsOf(item)), done = steps.filter(x => x.done).length;
-  const part = steps.length ? done / steps.length : 0, R = 30, round = 2 * Math.PI * R;
-  const ring = (stroke, extra) => s('circle', { cx: 38, cy: 38, r: R, fill: 'none', stroke, 'stroke-width': 11, ...extra });
-  return h('div', { class: 'tiles' },
-    h('section', { class: 'card tile tile-brick' }, h('strong', { class: 'big' }, String(soon)), h('p', {}, soon === 1 ? 'date in the next 14 days' : 'dates in the next 14 days')),
-    h('section', { class: 'card tile' }, s('svg', { viewBox: '0 0 76 76', class: 'ring', 'aria-hidden': 'true', focusable: 'false' }, ring('#EFCFC1'), part > 0 && ring('#567A5F', { 'stroke-dasharray': `${part * round} ${round}`, 'stroke-linecap': 'round', transform: 'rotate(-90 38 38)' })),
-      h('p', {}, steps.length ? [h('strong', {}, `${done} of ${steps.length}`), ' steps done'] : 'No steps yet')),
-    h('section', { class: 'card tile tile-sage' }, h('strong', { class: 'big' }, String(missing.length)), h('p', {}, missing.length === 1 ? 'detail still missing' : 'details still missing')));
+export function home() {
+  const f = focus();
+  return [f && !f.item.done && !stepsOf(f.item).length ? emptyCard(f) : nextCard(),
+    h('section', { class: 'cats-wrap', 'aria-labelledby': 'cats' }, h('h2', { id: 'cats', class: 'sr' }, 'Your categories'), h('ul', { class: 'cats' }, categories().map(category))),
+    deadline()];
 }
-
-function crunchCard(today) {
-  const dates = allDates();
-  const sure = crunches(dates, today), maybe = possibleCrunches(dates, store.all(), today);
-  const link = (d, item = d.item) => h('li', {}, h('a', { class: 'title', href: linkTo(d.tab || tabOfKind('articles'), item) }, titleOf(item)), d.date ? `, ${formatDate(d.date)}` : '');
-  return card('Crunch check',
-    sure.map(g => h('div', { class: 'notice top' }, icon('alert'), h('div', { class: 'grow' },
-      h('p', {}, h('strong', {}, `${g.length} committed deadlines close together, ${formatDate(g[0].date, { month: 'long', day: 'numeric' })} to ${formatDate(g.at(-1).date, { month: 'long', day: 'numeric' })}`)),
-      h('ul', { class: 'dots' }, g.map(d => link(d)))))),
-    maybe.map(([month, m]) => h('details', { class: 'notice fold', open: openMonths.has(month), ontoggle: e => openMonths[e.target.open ? 'add' : 'delete'](month) },
-      h('summary', {}, h('strong', {}, `${monthName(month)} may get crowded`), h('span', { class: 'small' }, `${m.dated.length} with a date, ${m.undated.length} still waiting for one`)),
-      h('ul', { class: 'dots' }, m.dated.map(d => link(d)), m.undated.map(i => h('li', {}, titleOf(i), ', needs date'))))),
-    !sure.length && !maybe.length && h('p', { class: 'empty' }, 'No crunch ahead.'),
-    h('p', { class: 'small' }, 'Looks for 3 or more committed deadlines within 14 days.'));
-}
-
-export function home(tab) {
-  const hour = hourNow(), today = todayISO();
-  const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const late = overdue(today), next = upcoming(today).slice(0, 5), missing = allNeeds();
-  const dates = upcoming(today);
-  return [
-    h('header', { class: 'panel hero' }, scene(),
-      h('div', {}, h('h1', { tabindex: '-1' }, hello), h('p', {}, `Today is ${formatLong(today)}.`),
-        next.length > 0 && h('p', { class: 'next-up' }, 'Next up ', [...new Set(next.map(d => d.date))].slice(0, 3).map(d => h('span', {}, formatDate(d, { month: 'short', day: 'numeric' })))))),
-    visibleTabs().filter(t => t.kind === 'wins').map(t => winsCard(t, today)),
-    h('div', { class: 'home-grid' },
-      h('div', { class: 'home-main' },
-        weekCard(today),
-        late.length > 0 && card(`Overdue (${late.length})`, h('ul', { class: 'date-list' }, late.map(dateRow))),
-        card('Next 5 deadlines', next.length ? h('ul', { class: 'date-list' }, next.map(dateRow)) : h('p', { class: 'empty' }, 'No dates coming up.'))),
-      h('div', { class: 'home-side' },
-        tiles(dates, missing, today),
-        card('Top 3 priorities', h('ol', { class: 'slots' }, [0, 1, 2].map(i => { const x = priorities()[i]; return h('li', { class: x ? 'slot' : 'slot slot-empty' }, h('span', { class: 'slot-number', 'aria-hidden': 'true' }, String(i + 1)),
-          x ? [h('div', { class: 'grow' }, h('a', { class: 'title', href: linkTo(tabOf(x.file, x.item), x.item) }, titleOf(x.item)), (x.item.nextStep || dueText(x.item)) && h('p', { class: 'small' }, x.item.nextStep ? `Next: ${x.item.nextStep}` : dueText(x.item))),
-            h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Remove from priorities: ${titleOf(x.item)}`, onclick: () => togglePriority(x.file, x.item) }, icon('close'))]
-            : h('p', { class: 'grow' }, i === priorities().length ? 'Open any item and choose "Make top priority."' : 'Open spot')); }))),
-        crunchCard(today),
-        taskCard(tab, 'General tasks'),
-        missing.length > 0 && h('section', { class: 'card fill-card' }, h('h2', { id: 'missing' }, `Missing details (${missing.length})`),
-          h('div', { class: 'scroll', role: 'region', 'aria-labelledby': 'missing', tabindex: 0, 'data-keep': 'missing' }, h('ul', { class: 'tasks' }, missing.map(n => h('li', { class: 'task' }, h('div', { class: 'grow' }, h('a', { class: 'title', href: linkTo(n.tab, n.item) }, titleOf(n.item)), h('p', { class: 'small' }, n.text)), tag(n.tag, { kind: 'need', name: 'alert' })))))))),
-    h('section', { class: 'card folders-wrap', 'aria-labelledby': 'work' }, h('h2', { id: 'work' }, 'Work areas'),
-      h('ul', { class: 'folders' }, visibleTabs().filter(t => !NOT_WORK.has(t.kind)).map((t, i) => {
-        const first = dates.find(d => d.tab?.id === t.id);
-        return folder(t, i, first ? `Next: ${formatDate(first.date, { month: 'short', day: 'numeric' })}` : 'No dates yet');
-      }))),
-  ].filter(Boolean);
-}
-const openMonths = new Set();

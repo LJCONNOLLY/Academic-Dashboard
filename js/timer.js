@@ -13,6 +13,7 @@ const finish = () => { const spent = Math.max(1, Math.round((t.minutes * 60000 -
 
 export const timerFor = (what, ref) => (t && t.what === what && (ref === undefined || t.ref === ref) ? t : null);
 export const clearTimer = () => keep(null);
+export const startTimer = (what, minutes, note = '') => keep({ what, minutes, note, endAt: Date.now() + minutes * 60000, state: 'running' });
 
 setInterval(() => {
   if (t?.state !== 'running') return;

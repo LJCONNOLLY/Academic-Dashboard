@@ -1,5 +1,6 @@
 // The center and its podcast, the job market, ideas, and tabs made in Settings.
 import { store } from './store.js';
+import { nextLine } from './plan.js';
 import { h, button, card, panel, toast, safeLink } from './ui.js';
 import { change } from './wins.js';
 import { formatDate, isDate } from './dates.js';
@@ -16,13 +17,13 @@ const openFirst = (a, b) => !!a.done - !!b.done || byDue(a, b);
 export function center(tab) {
   const all = store.items(tab.file), episodes = all.filter(i => i.type === 'episode'), out = e => e.done || e.status === 'Released';
   const soonest = e => [!e.status && e.start, e.due].filter(isDate).sort()[0] || '9999';
-  const row = e => ({ meta: [e.guest && `Guest: ${e.guest}`, e.book && `Book: ${e.book}`, isDate(e.start) && `${e.status ? 'Recorded' : 'Recording'} ${formatDate(e.start)}${e.recordTime ? ', ' + e.recordTime : ''}`, isDate(e.due) && `${e.status === 'Released' ? 'Released' : 'Release'} ${formatDate(e.due)}`, e.nextStep && `Next: ${e.nextStep}`],
+  const row = e => ({ meta: [e.guest && `Guest: ${e.guest}`, e.book && `Book: ${e.book}`, isDate(e.start) && `${e.status ? 'Recorded' : 'Recording'} ${formatDate(e.start)}${e.recordTime ? ', ' + e.recordTime : ''}`, isDate(e.due) && `${e.status === 'Released' ? 'Released' : 'Release'} ${formatDate(e.due)}`, nextLine(e)],
     tags: [!out(e) && !e.status && isDate(e.start) && tag('Recording date set', { name: 'mic' }), !out(e) && isDate(e.due) && dayTag(e.due)], after: pick(tab, e, EDITING, 'Editing status') });
   const old = episodes.filter(out).sort((a, b) => (b.due || '').localeCompare(a.due || ''));
   return [panel(tab.name, null),
     listCard(tab, 'Episodes', episodes.filter(e => !out(e)).sort((a, b) => soonest(a).localeCompare(soonest(b))), { type: 'episode', label: 'New episode', empty: 'No episodes in progress.', make: { guest: '', book: '', start: '', due: '', status: '' }, row }),
     listCard(tab, 'Other center projects', all.filter(i => i.type === 'centerProject').sort(openFirst), { type: 'centerProject', label: 'New center project', make: { due: '' },
-      row: p => ({ meta: [dueText(p), p.nextStep && `Next: ${p.nextStep}`], tags: [p.status && tag(p.status), !p.done && isDate(p.due) && dayTag(p.due)] }) }),
+      row: p => ({ meta: [dueText(p), nextLine(p)], tags: [p.status && tag(p.status), !p.done && isDate(p.due) && dayTag(p.due)] }) }),
     taskCard(tab),
     old.length > 0 && listCard(tab, 'Released episodes', old, { row })].filter(Boolean);
 }
@@ -31,7 +32,7 @@ export function center(tab) {
 const MATERIALS = ['CV', 'Cover letter', 'Research statement', 'Teaching statement', 'Writing sample', 'References'];
 export function jobs(tab) {
   const all = store.items(tab.file).filter(i => i.type === 'job'), closed = j => j.done || JOB_CLOSED.includes(j.status), sent = j => ['Applied', 'Interview', 'Offer'].includes(j.status);
-  const row = j => ({ meta: [[j.institution, j.location].filter(Boolean).join(', '), j.closes === 'rolling' && !isDate(j.due) ? 'Open until filled' : dueText(j), j.nextStep && `Next: ${j.nextStep}`],
+  const row = j => ({ meta: [[j.institution, j.location].filter(Boolean).join(', '), j.closes === 'rolling' && !isDate(j.due) ? 'Open until filled' : dueText(j), nextLine(j)],
     tags: [!closed(j) && !sent(j) && isDate(j.due) && dayTag(j.due, { committed: j.status === 'Preparing' })],
     after: h('div', {}, pick(tab, j, JOB, 'Status'), safeLink(j.link) && h('a', { class: 'small', href: safeLink(j.link), target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Open the posting: ${titleOf(j)}` }, 'Open the posting')) });
   const list = want => all.filter(want).sort(byDue), done = list(closed), applied = list(j => sent(j) && !closed(j));
@@ -91,7 +92,7 @@ export function custom(tab) {
   const name = h('input', { id: 'qa-link', 'data-keep': 'qa-link', autocomplete: 'off', maxlength: 500 }), url = h('input', { id: 'qa-link-url', 'data-keep': 'qa-link-url', type: 'url', required: true, placeholder: 'https://', maxlength: 2000 });
   return [panel(tab.name, null),
     taskCard(tab, 'Tasks', t => !isDate(t.due)),
-    card('Deadlines', dated.length ? h('ul', { class: 'tasks' }, dated.map(t => itemRow('tasks', t, { meta: [dueText(t), t.nextStep && `Next: ${t.nextStep}`], tags: [!t.done && dayTag(t.due)] }))) : h('p', { class: 'empty' }, 'None yet.'),
+    card('Deadlines', dated.length ? h('ul', { class: 'tasks' }, dated.map(t => itemRow('tasks', t, { meta: [dueText(t), nextLine(t)], tags: [!t.done && dayTag(t.due)] }))) : h('p', { class: 'empty' }, 'None yet.'),
       h('form', { class: 'quick', onsubmit: e => { e.preventDefault(); const text = title.value.trim(), date = due.value; if (!text) return; title.value = due.value = ''; store.add('tasks', { type: 'task', tab: tab.id, title: text, due: date, done: false }); } },
         h('div', { class: 'grow' }, h('label', { for: 'qa-deadline' }, 'New deadline'), title), h('div', {}, h('label', { for: 'qa-deadline-date' }, 'Date'), due), h('button', { class: 'btn btn-main', type: 'submit' }, 'Add'))),
     listCard(box, 'Notes', mine('note'), { type: 'note', label: 'New note, by title', make: { ...make, notes: '' }, row: n => ({ meta: [n.notes && n.notes.slice(0, 200) + (n.notes.length > 200 ? '...' : '')] }) }),

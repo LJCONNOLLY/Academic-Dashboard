@@ -16,5 +16,5 @@ Tests (all test data is invented):
 
 ```bash
 node --test tests/unit.test.mjs
-for t in basics login calendar work-tabs study-tabs more-tabs; do node tests/$t.cjs; done
+for t in basics login calendar work-tabs study-tabs more-tabs wins calm; do node tests/$t.cjs; done
 ```

@@ -41,7 +41,7 @@ const files = cal => ({ calendar: cal, publications: { items: [{ ...b1, id: 'a1'
       await p.getByRole('button', { name: 'Week' }).click(); assert.ok((await p.locator('.cal-bar h2').innerText()).startsWith('Mar 7')); if (shots) await p.screenshot({ path: shots + '/cal-week-1440.png', fullPage: true });
       await p.getByRole('button', { name: 'Next week' }).click(); assert.equal(await p.locator('.cal-bar h2').innerText(), 'Mar 14 to Mar 20, 2027'); pass('week view and moving between weeks');
       await p.getByRole('button', { name: 'Month', exact: true }).click(); for (let i = 0; i < 10; i++) await p.getByRole('button', { name: 'Next month' }).press('Enter'); assert.equal(await p.locator('.cal-bar h2').innerText(), 'January 2028'); pass('month buttons work by keyboard');
-      await p.locator('.nav a').first().click(); assert.ok((await p.locator('.card').filter({ hasText: 'Pottery' }).innerText()).includes('1:00 PM to 2:30 PM, Studio 4')); pass('today\'s events show on Home');
+      await p.locator('.nav a').first().click(); assert.ok((await p.locator('.one-line').innerText()).includes('Teapots')); assert.ok(!(await p.locator('main').innerText()).includes('Pottery')); pass('Home names the next deadline and leaves events to the Calendar');
     },
     async () => {
       const old = '2027-03-09T14:17:00Z';

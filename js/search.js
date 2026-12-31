@@ -9,7 +9,7 @@ import { allTabs, tabFor } from './tabs.js';
 const MOST = 60;
 // Ignores capitals and accents, and keeps the length the same so matches can be marked.
 export const fold = x => x.replace(/[^\x00-\x7f]/g, c => c.normalize('NFD')[0]).toLowerCase();
-const SKIP = new Set(['id', 'type', 'createdAt', 'updatedAt', 'tab', 'forTab', 'movedTo', 'fromCall', 'fromProject', 'fromIdea', 'list', 'zoteroKey', 'file', 'icon', 'kind', 'group', 'print', 'area', 'size']);
+const SKIP = new Set(['id', 'type', 'createdAt', 'updatedAt', 'tab', 'forTab', 'movedTo', 'fromCall', 'fromProject', 'fromIdea', 'list', 'zoteroKey', 'file', 'icon', 'kind', 'group', 'part', 'print', 'area', 'size']);
 function texts(value, key = '') {
   if (SKIP.has(key)) return [];
   if (Array.isArray(value)) return value.flatMap(v => texts(v));
@@ -38,6 +38,7 @@ export function find(query) {
   const words = [...new Set(fold(query.normalize('NFC')).split(/\s+/).filter(Boolean))];
   if (!words.length) return { words, hits: [] };
   const hits = store.all().flatMap(({ file, item }) => {
+    if (item.type === 'focus') return [];
     const all = texts(item), joined = fold(all.join('\n'));
     if (!words.every(w => joined.includes(w))) return [];
     const isTab = item.type === 'tab', tab = isTab ? allTabs().find(t => t.id === item.id) : tabFor(file, item), title = titleOf(item);

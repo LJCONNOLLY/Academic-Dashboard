@@ -1,9 +1,11 @@
 // Qualifying exams: reading lists, themes and teams, practice questions, and the exams themselves.
 import { store } from './store.js';
-import { h, button, card, panel, toast, dialog } from './ui.js';
+import { nextLine } from './plan.js';
+import { h, button, card, toast, dialog } from './ui.js';
 import { formatDate, isDate, todayISO } from './dates.js';
 import { READING, titleOf } from './model.js';
 import { parts, listCard, single, setUp, reusable, taskCard, linkTo, tag, dayTag, needTags, dueText, itemRow, addBox, byDue } from './fields.js';
+import { categoryPage, countWords } from './steps.js';
 import { repeats } from './teaching.js';
 import { change } from './wins.js';
 import { timer, clearTimer } from './timer.js';
@@ -90,9 +92,11 @@ export function exams(tab) {
   const all = store.items(tab.file), of = type => all.filter(i => i.type === type);
   const lists = of('readingList').sort((a, b) => (a.order || 99) - (b.order || 99) || titleOf(a).localeCompare(titleOf(b))), readings = of('reading'), prep = single(tab, PREP.id);
   const nameOf = id => { const l = lists.find(x => x.id === id); return l && titleOf(l); };
-  return [panel(tab.name, null), ...parts(tab, [
+  const left = of('exam').filter(x => !x.done).length, read = readings.filter(r => r.done).length;
+  return categoryPage(tab, { noun: 'exam', plural: 'exams', start: { label: 'Name your first exam', make: title => { location.hash = linkTo(tab, store.add(tab.file, { type: 'exam', title, due: '', list: '', done: false })); } },
+    overview: `${left ? countWords(left, 'exam', 'exams') : 'No exams'} ahead${readings.length ? `, with ${read} of ${countWords(readings.length, 'reading', 'readings')} read` : ''}.`, details: () => parts(tab, [
     ['exams', 'Exams and meetings', () => [
-      listCard(tab, 'Exams', of('exam').sort((a, b) => !!a.done - !!b.done || byDue(a, b)), { type: 'exam', label: 'New exam', make: { due: '', list: '' }, row: x => ({ meta: [dueText(x).replace(/^Due /, ''), nameOf(x.list), x.nextStep && `Next: ${x.nextStep}`], tags: [!x.done && isDate(x.due) && dayTag(x.due)] }) }),
+      listCard(tab, 'Exams', of('exam').sort((a, b) => !!a.done - !!b.done || byDue(a, b)), { type: 'exam', label: 'New exam', make: { due: '', list: '' }, row: x => ({ meta: [dueText(x).replace(/^Due /, ''), nameOf(x.list), nextLine(x)], tags: [!x.done && isDate(x.due) && dayTag(x.due)] }) }),
       prep ? reusable(tab, prep, 'Start over for the next exam') : setUp(tab, PREP.title, PREP, 'A checklist you can use again before each exam.'),
       repeats(tab, 'Regular meetings', { kind: 'Meeting' }, 'New regular meeting'),
       taskCard(tab)]],
@@ -100,5 +104,5 @@ export function exams(tab) {
     ['themes', 'Themes and teams', () => themes(tab, lists, readings)],
     ['practice', 'Practice questions', () => [listCard(tab, 'Practice questions', of('practice').sort((a, b) => (a.attempts || []).length - (b.attempts || []).length), { type: 'practice', label: 'New practice question', make: { list: '', attempts: [] }, intro: 'Open a question to practice it with a timer. The least practiced come first.',
       row: q => ({ meta: [nameOf(q.list), (q.attempts || []).length ? `Practiced ${q.attempts.length} ${q.attempts.length === 1 ? 'time' : 'times'}, last on ${formatDate(q.attempts.map(a => a.date).filter(isDate).sort().at(-1)) || 'an unknown date'}` : 'Not practiced yet'] }) })]],
-  ])];
+  ]) });
 }

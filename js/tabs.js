@@ -20,6 +20,10 @@ const FALLBACK = [
 
 // Added to menus that were saved before the Wins tab existed, right after Calendar.
 const WINS = { ...FALLBACK.find(t => t.id === 'wins'), order: 1.5 };
+// These come first in the menu, in this order. The rest wait under More.
+export const MAIN_KINDS = ['home', 'dissertation', 'exams', 'articles', 'teaching', 'course', 'conferences'];
+export const isMain = tab => MAIN_KINDS.includes(tab?.kind);
+export const mainTabs = () => MAIN_KINDS.map(k => allTabs().find(t => t.kind === k)).filter(Boolean);
 export const NO_TASKS = new Set(['calendar', 'wins']);
 
 export function allTabs() {
@@ -40,7 +44,7 @@ export const renameTab = (id, name) => { if (!store.find('settings', id)) editTa
 // [[section name, tabs], ...] in menu order, hidden tabs included.
 export function sections() {
   const m = new Map();
-  for (const t of allTabs()) { const g = t.group || 'More'; if (!m.has(g)) m.set(g, []); m.get(g).push(t); }
+  for (const t of allTabs().filter(t => !isMain(t))) { const g = t.group || 'More'; if (!m.has(g)) m.set(g, []); m.get(g).push(t); }
   return [...m];
 }
 const saveOrder = list => change(() => list.flatMap(([, tabs]) => tabs).forEach((t, order) => { if (t.order !== order) store.update('settings', t.id, { order }); }));

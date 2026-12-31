@@ -1,0 +1,62 @@
+// The two questions every page answers: "What do I do next?" and "How far
+// along am I?" Parts, the current step, and the focus project live here.
+import { store } from './store.js';
+import { SCHEMA, JOB_CLOSED, stepsOf, titleOf } from './model.js';
+import { allTabs, tabFor, isMain, MAIN_KINDS } from './tabs.js';
+import { isDate, todayISO, formatDate } from './dates.js';
+
+/* ---- Parts: named groups of steps, such as chapters ---- */
+// An item without parts has one unnamed part that holds everything.
+export function partsOf(item) {
+  const steps = stepsOf(item), named = item.parts || [];
+  if (!named.length) return [{ id: '', name: '', steps }];
+  const ids = new Set(named.map(p => p.id)), loose = steps.filter(s => !ids.has(s.part));
+  const list = [{ id: '', name: 'Steps without a part', steps: loose }, ...named.map(p => ({ id: p.id, name: p.text || 'Untitled part', steps: steps.filter(s => s.part === p.id) }))].filter(p => p.steps.length);
+  return list.length ? list : [{ id: '', name: '', steps: [] }];
+}
+export const partDone = p => p.steps.length > 0 && p.steps.every(s => s.done);
+// The first part with something left to do, or the last one when all are finished.
+export const currentPart = item => partsOf(item).find(p => !partDone(p)) || partsOf(item).at(-1);
+export const currentStep = item => (item.done ? null : currentPart(item).steps.find(s => !s.done) || null);
+// Old "Next step" text is only used until the item has a step to show.
+export const nextText = item => { const s = currentStep(item); return s ? s.text : stepsOf(item).length ? '' : item.nextStep || ''; };
+export const nextLine = item => (!item.done && nextText(item) ? `Next: ${nextText(item)}` : '');
+
+/* ---- Projects ---- */
+const KINDS = new Set(['article', 'conference', 'dissertation', 'chapter', 'exam', 'project', 'assignment', 'module', 'revision', 'episode', 'centerProject', 'job']);
+const NEVER = new Set(['checklist', 'win', 'winButton', 'tab', 'focus']);
+export const isProject = item => !NEVER.has(item.type) && !!SCHEMA[item.type] && !SCHEMA[item.type].noSteps && (KINDS.has(item.type) || stepsOf(item).length > 0);
+export function isOpen(item) {
+  if (item.done || item.stage === 'Published' || item.status === 'Not accepted' || item.status === 'Released' || item.decision === 'no' || JOB_CLOSED.includes(item.status)) return false;
+  return item.type !== 'conference' || !isDate(item.end || item.start) || (item.end || item.start) >= todayISO();
+}
+const dateKey = i => (isDate(i.due) ? i.due : isDate(i.start) ? i.start : i.approx || '9999');
+const hasNext = i => !!currentStep(i);
+// Projects with a next step come first, soonest first.
+const order = (a, b) => hasNext(b.item) - hasNext(a.item) || dateKey(a.item).localeCompare(dateKey(b.item)) || (a.item.order || 999) - (b.item.order || 999) || titleOf(a.item).localeCompare(titleOf(b.item));
+export const projects = () => store.all().filter(({ item }) => isProject(item) && isOpen(item)).map(x => ({ ...x, tab: tabFor(x.file, x.item) })).filter(x => x.tab).sort(order);
+export const projectsIn = tab => projects().filter(p => p.tab.id === tab.id);
+export function dueOf(item) {
+  if (isDate(item.due) && !(item.type === 'conference' && !['', undefined, 'Not submitted yet'].includes(item.status))) return { date: item.due, words: 'Due', passed: item.due < todayISO() && !item.done };
+  return ['conference', 'module'].includes(item.type) && isDate(item.start) ? { date: item.start, words: item.type === 'module' ? 'Opens' : 'Starts', passed: false } : null;
+}
+export const dueWords = item => { const d = dueOf(item); return d ? `${d.passed ? 'Was due' : d.words} ${formatDate(d.date, { weekday: 'short', month: 'short', day: 'numeric' })}` : ''; };
+
+/* ---- The focus project, saved with your settings so every device agrees ---- */
+const ID = 'focus';
+export function focus() {
+  const id = store.items('settings').find(i => i.type === 'focus')?.project;
+  const x = id && store.all().find(({ item }) => item.id === id && isProject(item));
+  if (x) return { ...x, tab: tabFor(x.file, x.item), chosen: true };
+  const list = projects();
+  return list.find(p => isMain(p.tab)) || list[0] || null;
+}
+export function setFocus(id) {
+  if (store.find('settings', ID)) store.update('settings', ID, { project: id, deletedAt: undefined }); else store.add('settings', { id: ID, type: 'focus', project: id });
+}
+// The project a category page is about: your focus if it lives there, or the soonest one.
+export function projectOf(tab) {
+  const f = focus();
+  return f && f.tab?.id === tab.id && isOpen(f.item) ? f : projectsIn(tab)[0] || null;
+}
+export const categories = () => MAIN_KINDS.slice(1).map(k => allTabs().find(t => t.kind === k && !t.hidden)).filter(Boolean);

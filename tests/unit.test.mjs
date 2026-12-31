@@ -42,7 +42,7 @@ test('dates never shift, including across March 14', () => {
   assert.equal(daysBetween('2027-03-13', '2027-03-15'), 2);
   assert.equal(addDays('2027-03-13', 1), '2027-03-14'); assert.equal(addDays('2027-03-14', 1), '2027-03-15');
   assert.equal(formatDate('2027-03-14'), 'Sun, Mar 14, 2027'); assert.equal(formatDate('2027-03-15'), 'Mon, Mar 15, 2027');
-  assert.equal(isDate('2027-02-29'), false); assert.equal(daysLabel('2027-03-13', '2027-03-15'), '2 days overdue');
+  assert.equal(isDate('2027-02-29'), false); assert.equal(daysLabel('2027-03-13', '2027-03-15'), 'Was due 2 days ago');
 });
 test('no em or en dashes in the site text', () => {
   for (const f of ['index.html', 'README.md', ...fs.readdirSync(path.join(root, 'js')).map(x => 'js/' + x)])

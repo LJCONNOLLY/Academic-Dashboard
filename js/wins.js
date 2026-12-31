@@ -4,6 +4,7 @@ import { store } from './store.js';
 import { tabFor } from './tabs.js';
 import { STAGES, CHAPTER, EDITING, JOB, PROPOSAL, SCHEMA, WIN_AREAS, stepsOf, titleOf } from './model.js';
 import { todayISO } from './dates.js';
+import { partsOf, partDone } from './plan.js';
 import { toast } from './ui.js';
 import { cheer } from './cheer.js';
 
@@ -50,6 +51,7 @@ export function achieved(item) {
   const name = titleOf(item), steps = SCHEMA[item.type]?.noSteps ? [] : stepsOf(item), all = steps.length > 0 && steps.every(s => s.done);
   for (const s of steps) if (s.done) out[`step-${s.id}`] = { title: s.text ? `${s.text} (${name})` : `A step of ${name}`, size: SMALL };
   if (all) out.steps = { title: `Finished every step: ${name}`, size: STEP };
+  if (!SCHEMA[item.type]?.noSteps) for (const p of partsOf(item)) if (p.id && partDone(p)) out[`part-${p.id}`] = { title: `Finished ${p.name}: ${name}`, size: STEP };
   const up = STEPS_UP[item.type];
   if (up) {
     const [key, order, wins] = up, now = item[key], rank = order.findIndex(o => (Array.isArray(o) ? o[0] : o) === (now ?? ''));
@@ -68,7 +70,8 @@ const rankNow = item => { const up = STEPS_UP[item?.type]; return up ? up[1].fin
 const idFor = (item, key) => `win-${item.id}-${key}`.replace(/--+/g, '-').slice(0, 100).replace(/-$/, '');
 
 // Saves a change to an item, and logs whatever it just achieved.
-export function change(file, item, patch) {
+// quiet: the caller says something kinder itself.
+export function change(file, item, patch, { quiet = false } = {}) {
   const before = structuredClone(store.find(file, item.id)), today = todayISO();
   let best = null;
   store.batch(() => {
@@ -91,9 +94,10 @@ export function change(file, item, patch) {
     }
     if (best) mark(best.id);
   });
-  if (best) {
+  if (best && !quiet) {
     if (best.size !== SMALL) toast(`Added to your wins: ${best.title}`, { label: 'Undo', run: () => store.put(FILE, best.id, null) });
-    cheer(best.size, best.title);
+    // The big celebration is kept for milestones and finished parts.
+    if (best.size === BIG) cheer(BIG, best.title);
   }
   return best;
 }
@@ -102,7 +106,6 @@ export function alsoWin(item, key, title, area) {
   const id = idFor(item, key), today = todayISO();
   mark(id);
   store.put(FILE, id, { id, type: 'win', title, area, size: SMALL, date: item.date || today, createdAt: `${today}T12:00:00.000Z`, updatedAt: new Date().toISOString() });
-  cheer(SMALL, title);
 }
 // Returns a way to bring it back.
 export function takeBack(item, key) {

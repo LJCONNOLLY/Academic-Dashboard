@@ -3,8 +3,7 @@ import { store } from './store.js';
 import { h, icon, button, card, panel, toast, dialog } from './ui.js';
 import { formatStamp } from './dates.js';
 import { addBox, linkTo } from './fields.js';
-import { PRINT_LABELS } from './folders.js';
-import { addTab, editTab, moveSection, moveTab, renameTab, sections, setSection } from './tabs.js';
+import { addTab, editTab, isMain, mainTabs, moveSection, moveTab, renameTab, sections, setSection } from './tabs.js';
 import { passwordCard } from './connect.js';
 import { applyImport, makeExport, readImport } from './data.js';
 
@@ -15,17 +14,15 @@ function tabRow(t, i, n) {
     h('div', { class: 'tab-main' },
       h('div', { class: 'grow' }, h('label', { for: `${id}-name`, class: 'sr' }, `Name of tab: ${t.name || 'Untitled'}`),
         h('input', { id: `${id}-name`, 'data-keep': `${id}-name`, type: 'text', maxlength: 80, autocomplete: 'off', value: t.name || '', oninput: e => renameTab(t.id, e.target.value), onblur: e => { if (!e.target.value.trim()) editTab(t.id, { name: 'Untitled tab' }); } })),
-      h('button', { type: 'button', class: 'icon-btn up', 'aria-label': `Move ${t.name} up`, disabled: i === 0, 'data-keep': `${id}-up`, onclick: () => moveTab(t.id, -1) }, icon('collapse')),
-      h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Move ${t.name} down`, disabled: i === n - 1, 'data-keep': `${id}-down`, onclick: () => moveTab(t.id, 1) }, icon('down')),
+      !isMain(t) && h('button', { type: 'button', class: 'icon-btn up', 'aria-label': `Move ${t.name} up`, disabled: i === 0, 'data-keep': `${id}-up`, onclick: () => moveTab(t.id, -1) }, icon('collapse')),
+      !isMain(t) && h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Move ${t.name} down`, disabled: i === n - 1, 'data-keep': `${id}-down`, onclick: () => moveTab(t.id, 1) }, icon('down')),
       home ? h('span', { class: 'small always' }, 'Always shown') : button(t.hidden ? 'Show' : 'Hide', () => {
         editTab(t.id, { hidden: !t.hidden });
         toast(t.hidden ? 'Back in the menu.' : 'Hidden from the menu. Nothing in it was deleted.');
       }, { 'data-keep': `${id}-hide`, 'aria-label': `${t.hidden ? 'Show' : 'Hide'} ${t.name}` })),
-    h('details', { open: open.has(t.id), ontoggle: e => { if (e.target.open) open.add(t.id); else open.delete(t.id); } }, h('summary', { class: 'small' }, 'More', h('span', { class: 'sr' }, ` for ${t.name}`)),
+    isMain(t) ? t.hidden && h('p', { class: 'small' }, h('a', { href: linkTo(t) }, `Open ${t.name}`)) : h('details', { open: open.has(t.id), ontoggle: e => { if (e.target.open) open.add(t.id); else open.delete(t.id); } }, h('summary', { class: 'small' }, 'More', h('span', { class: 'sr' }, ` for ${t.name}`)),
       h('div', { class: 'fields' },
         h('div', {}, h('label', { for: `${id}-group` }, 'Menu section'), h('input', { id: `${id}-group`, 'data-keep': `${id}-group`, type: 'text', list: 'tab-sections', maxlength: 40, autocomplete: 'off', value: t.group || 'More', onchange: e => { const v = e.target.value; setTimeout(() => setSection(t.id, v), 0); } }), h('p', { class: 'hint' }, 'Pick one, or type a new name.')),
-        !['home', 'calendar', 'wins'].includes(t.kind) && h('div', {}, h('label', { for: `${id}-print` }, 'Folder pattern'), h('select', { id: `${id}-print`, 'data-keep': `${id}-print`, onchange: e => editTab(t.id, { print: e.target.value }) },
-          h('option', { value: '' }, 'Automatic'), Object.entries(PRINT_LABELS).map(([v, l]) => h('option', { value: v, selected: v === t.print }, l)))),
         t.hidden && h('p', { class: 'small' }, h('a', { href: linkTo(t) }, `Open ${t.name}`)))));
 }
 
@@ -64,8 +61,10 @@ export function settings() {
   const list = sections();
   return [
     panel('Settings'),
-    card('Tabs', h('p', { class: 'small' }, 'Rename, reorder, or hide any tab. Hiding never deletes anything, and dates in a hidden tab still show on Home and the Calendar.'),
+    card('Tabs', h('p', { class: 'small' }, 'Rename or hide any tab. Hiding never deletes anything, and dates in a hidden tab still show on the Calendar.'),
       h('datalist', { id: 'tab-sections' }, list.map(([g]) => h('option', { value: g }))),
+      h('section', { class: 'tab-section' }, h('h3', {}, 'Main menu'), h('ul', { class: 'tab-list' }, mainTabs().map((t, n) => tabRow(t, n, 0)))),
+      h('p', { class: 'small' }, 'The tabs below wait under More, in this order.'),
       list.map(([g, tabs], i) => h('section', { class: 'tab-section' },
         h('div', { class: 'section-head' }, h('h3', { class: 'grow' }, g),
           h('button', { type: 'button', class: 'icon-btn up', 'aria-label': `Move the ${g} section up`, disabled: i === 0, 'data-keep': `sec-${g}-up`, onclick: () => moveSection(g, -1) }, icon('collapse')),

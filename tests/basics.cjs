@@ -1,12 +1,13 @@
 // Run with: node tests/basics.cjs [folder for screenshots]. The four groups run at the same time.
 const { chromium } = require('playwright'); const assert = require('assert');
-const { serve, FakeGitHub, connect, saved, TOKEN } = require('./helpers.cjs');
+const { serve, FakeGitHub, connect, saved, reveal, TOKEN } = require('./helpers.cjs');
 const shots = process.argv[2];
 let ok = 0; const pass = m => { ok++; console.log('ok  ' + m); };
 const names = p => p.$$eval('.task .title', els => els.map(e => e.textContent));
-const open = async (p, n) => { if (!/#home$/.test(p.url())) await p.locator('.nav a').first().click(); await p.locator('.task .title').getByText(n, { exact: true }).click(); await p.waitForSelector('#f-title'); };
+const open = async (p, n) => { if (!/#everything$/.test(p.url())) await back(p); await p.locator('.task .title').getByText(n, { exact: true }).click(); await p.waitForSelector('.back'); await reveal(p); };
 const edit = async (p, from, to) => { await open(p, from); await p.fill('#f-title', to); };
-const back = p => p.locator('.nav a').first().click();
+const back = async p => { await p.evaluate(() => { location.hash = 'everything'; }); await p.waitForSelector('#qa-title'); };
+const general = p => p.locator('.card', { has: p.locator('h2', { hasText: 'General tasks' }) });
 
 (async () => {
   const site = await serve(); const b = await chromium.launch(); const errors = [];
@@ -18,7 +19,7 @@ const back = p => p.locator('.nav a').first().click();
     p.on('console', m => { if (/Content Security|Refused/.test(m.text())) errors.push(m.text()); });
     return p;
   };
-  const add = async (p, t, due) => { await p.fill('#qa-title', t); if (due) await p.fill('#qa-due', due); await p.locator('.week-card .quick button').first().click(); };
+  const add = async (p, t, due) => { if (!await p.locator('#qa-title').count()) await back(p); await p.fill('#qa-title', t); if (due) await p.fill('#qa-due', due); await p.locator('.quick-task button').click(); };
   const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
   const groups = [async () => { // Connect
@@ -29,15 +30,14 @@ const back = p => p.locator('.nav a').first().click();
     // Add, edit, complete, delete, restore
     await add(p, '<img src=x onerror=alert(1)> Café 📚', day(3)); await saved(p);
     assert.equal(gh.items('tasks').length, 1); assert.equal(await p.locator('main img').count(), 0); pass('typed HTML is shown as plain text and accents survive');
-    assert.equal(await p.locator('.nav [aria-current] .count').innerText().then(t => t.trim()[0]), '1'); pass('menu counts deadlines in the next 14 days');
-    const w = gh.writes; await p.locator('.task .title').click(); await p.locator('#f-title').click(); await p.keyboard.press('End');
+    const w = gh.writes; await general(p).locator('.title').click(); await reveal(p); await p.locator('#f-title').click(); await p.keyboard.press('End');
     await p.keyboard.type(' edited in one go', { delay: 40 });
     assert.equal(await p.locator('.status').innerText(), 'Saving'); await saved(p);
     assert.equal(gh.writes, w + 1); assert.ok(gh.items('tasks')[0].title.endsWith('edited in one go')); pass('typing autosaves once, after the pause');
-    await back(p); await p.locator('.task input[type=checkbox]').check(); await saved(p); await p.reload(); await p.waitForSelector('.task.done'); pass('complete survives reload');
+    await back(p); await general(p).locator('input[type=checkbox]').check(); await saved(p); await p.reload(); await p.waitForSelector('.task.done'); pass('complete survives reload');
     await p.getByRole('button', { name: /^Delete:/ }).click(); await saved(p); assert.ok(gh.items('tasks')[0].deletedAt);
     await p.locator('.nav').getByText('Trash').click(); await p.getByRole('button', { name: /^Restore:/ }).click(); await saved(p);
-    await p.goto(site.url + '#home'); await p.reload(); await p.waitForSelector('.task'); pass('delete goes to Trash and restores after reload');
+    await p.goto(site.url + '#everything'); await p.reload(); await p.waitForSelector('.task'); pass('delete goes to Trash and restores after reload');
     await p.getByRole('button', { name: /^Delete:/ }).click(); await p.goto(site.url + '#trash');
     await p.getByRole('button', { name: /^Delete forever:/ }).click(); await p.locator('dialog').getByRole('button', { name: 'Delete forever' }).click();
     await saved(p); assert.equal(gh.items('tasks').length, 0); pass('delete forever');
@@ -47,7 +47,7 @@ const back = p => p.locator('.nav a').first().click();
   }, async () => { // Two devices
     const gh = new FakeGitHub({ tasks: { schema: 1, items: [{ id: 'x', type: 'task', title: 'Shared', updatedAt: '1' }, { id: 'y', type: 'task', title: 'Other', updatedAt: '1' }] } });
     const A = await device(gh), B = await device(gh);
-    for (const p of [A, B]) { await connect(p, site.url); await p.waitForSelector('.task'); }
+    for (const p of [A, B]) { await connect(p, site.url); await back(p); await p.waitForSelector('.task'); }
     await edit(A, 'Shared', 'Edited on A'); await edit(B, 'Other', 'Edited on B'); await back(A); await back(B);
     await add(A, 'New on A'); await add(B, 'New on B'); await saved(A); await saved(B);
     assert.deepEqual(gh.items('tasks').map(i => i.title).sort(), ['Edited on A', 'Edited on B', 'New on A', 'New on B']); pass('two devices editing different items at once: nothing lost');
@@ -77,14 +77,14 @@ const back = p => p.locator('.nav a').first().click();
     gh.fail = null; await p.getByRole('button', { name: 'Try again' }).click(); await saved(p); assert.equal(gh.items('tasks').length, 2); pass('GitHub errors show Error, then recover');
   }, async () => { // Layout, keyboard
     const gh = new FakeGitHub({ tasks: { schema: 1, items: [{ id: 'a', type: 'task', title: 'Water the office fern', due: day(2), updatedAt: '1' }, { id: 'b', type: 'task', title: 'Return library books', due: day(-1), updatedAt: '1' }, { id: 'c', type: 'task', title: 'Pack lunch', done: true, updatedAt: '1' }] } });
-    const p = await device(gh); await connect(p, site.url); await p.waitForSelector('.task');
+    const p = await device(gh); await connect(p, site.url); await p.waitForSelector('.cat');
     if (shots) await p.screenshot({ path: shots + '/home-1440.png' });
     await p.getByRole('button', { name: 'Collapse menu to icons' }).click(); await p.reload(); await p.waitForSelector('.narrow');
     if (shots) await p.screenshot({ path: shots + '/home-narrow-1440.png' }); pass('menu collapses and stays collapsed');
     await p.getByRole('button', { name: 'Show tab names' }).click();
     const m = await device(gh, { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true }); await m.goto(site.url);
-    await connect(m, site.url); await m.waitForSelector('.task');
-    for (const q of [p, m]) assert.equal(await q.locator('.nav a').count(), 16, 'every tab is in the menu');
+    await connect(m, site.url); await m.waitForSelector('.cat');
+    for (const q of [p, m]) assert.equal(await q.locator('.nav a').count(), 17, 'every tab is in the menu');
     for (const q of [p, m]) assert.ok(!(await q.innerText('body')).includes('[object'));
     for (const q of [p, m]) for (const id of await q.$$eval('.nav a', a => a.map(x => x.getAttribute('href')))) {
       await q.goto(site.url + id); await q.waitForTimeout(60);
