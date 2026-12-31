@@ -284,3 +284,4 @@ a.chip:hover .chip-title { text-decoration: underline; }
 .stack > .btn { justify-self: start; }
 .link-row .btn { flex: none; }
 .stack textarea { font-size: .85rem; overflow-wrap: anywhere; }
+.connect form .link-row .btn { margin-top: 0; }
