@@ -5,7 +5,7 @@
 import { s } from './ui.js';
 
 const W = 1600, H = 320, STEP = 16;
-const ROCK = ['#F4DCCB', '#EBC3AE', '#DFA68E', '#E7B9A2', '#D1937A', '#EFCDB9', '#C98A72', '#DDA78F', '#EBC5B1', '#BF7D66', '#D89F87', '#E8BFA9'];
+const ROCK = ['#EADACC', '#DDC3B0', '#CBA892', '#D7BAA6', '#B9907B', '#E3CDBC', '#AE836D', '#C8A38D', '#DBC0AD', '#A3775F', '#C29B85', '#DABFAB'];
 
 // Gentle bumps: random heights joined by smooth curves.
 const heights = []; let seed = 21 * 7919 + 13;
@@ -38,5 +38,5 @@ export function scene() {
   return s('svg', { class: 'scene', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'xMaxYMid slice', 'aria-hidden': 'true', focusable: 'false' },
     s('rect', { width: W, height: H, fill: '#C5DCEE' }),
     rock.bands.map(([d, fill], k) => s('g', {}, s('path', { d, fill }),
-      lines(rock.light, k, { stroke: '#FBEDE1', 'stroke-width': 1.4, opacity: .5 }), lines(rock.dark, k, { stroke: '#A9654F', opacity: .28 }))));
+      lines(rock.light, k, { stroke: '#FAF3EA', 'stroke-width': 1.4, opacity: .5 }), lines(rock.dark, k, { stroke: '#8C5E49', opacity: .28 }))));
 }

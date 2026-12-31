@@ -77,14 +77,14 @@ const general = p => p.locator('.card', { has: p.locator('h2', { hasText: 'Gener
     gh.fail = null; await p.getByRole('button', { name: 'Try again' }).click(); await saved(p); assert.equal(gh.items('tasks').length, 2); pass('GitHub errors show Error, then recover');
   }, async () => { // Layout, keyboard
     const gh = new FakeGitHub({ tasks: { schema: 1, items: [{ id: 'a', type: 'task', title: 'Water the office fern', due: day(2), updatedAt: '1' }, { id: 'b', type: 'task', title: 'Return library books', due: day(-1), updatedAt: '1' }, { id: 'c', type: 'task', title: 'Pack lunch', done: true, updatedAt: '1' }] } });
-    const p = await device(gh); await connect(p, site.url); await p.waitForSelector('.cat');
+    const p = await device(gh); await connect(p, site.url); await p.waitForSelector('.soon');
     if (shots) await p.screenshot({ path: shots + '/home-1440.png' });
     await p.getByRole('button', { name: 'Collapse menu to icons' }).click(); await p.reload(); await p.waitForSelector('.narrow');
     if (shots) await p.screenshot({ path: shots + '/home-narrow-1440.png' }); pass('menu collapses and stays collapsed');
     await p.getByRole('button', { name: 'Show tab names' }).click();
     const m = await device(gh, { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true }); await m.goto(site.url);
-    await connect(m, site.url); await m.waitForSelector('.cat');
-    for (const q of [p, m]) assert.equal(await q.locator('.nav a').count(), 17, 'every tab is in the menu');
+    await connect(m, site.url); await m.waitForSelector('.soon');
+    for (const q of [p, m]) assert.equal(await q.locator('.nav a').count(), 18, 'every tab is in the menu');
     for (const q of [p, m]) assert.ok(!(await q.innerText('body')).includes('[object'));
     for (const q of [p, m]) for (const id of await q.$$eval('.nav a', a => a.map(x => x.getAttribute('href')))) {
       await q.goto(site.url + id); await q.waitForTimeout(60);

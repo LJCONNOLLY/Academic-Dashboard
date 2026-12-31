@@ -3,7 +3,7 @@
 import { h } from './ui.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const COLORS = ['#B5674F', '#7F9A80', '#E3AE92', '#C9A096', '#D9A441', '#567A5F'];
+const COLORS = ['#A9745C', '#C5DCEE', '#D9B5A0', '#C9A096', '#D8B98C', '#8FB4D0'];
 let bits = [], frame, hide, canvas, note, last = null;
 addEventListener('pointerup', e => { last = { x: e.clientX, y: e.clientY, at: performance.now() }; }, true);
 

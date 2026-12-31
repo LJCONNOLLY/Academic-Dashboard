@@ -247,7 +247,7 @@ export function reusable(tab, item, again) {
   return card(titleOf(item), bar(item), listField(tab.file, item, { ...STEPS, columns: STEPS.columns.slice(0, 1) }),
     p?.done > 0 && button(again, () => {
       const before = item.steps;
-      store.update(tab.file, item.id, { steps: before.map(s => ({ ...s, done: false })), done: false });
+      store.update(tab.file, item.id, { steps: before.map(s => ({ ...s, done: false, ...(s.subs ? { subs: s.subs.map(x => ({ ...x, done: false })) } : {}) })), done: false });
       toast('Every step is unchecked.', { label: 'Undo', run: () => store.update(tab.file, item.id, { steps: before }) });
     }));
 }

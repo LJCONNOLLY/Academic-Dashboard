@@ -19,6 +19,8 @@ export const partDone = p => p.steps.length > 0 && p.steps.every(s => s.done);
 export const currentPart = item => partsOf(item).find(p => !partDone(p)) || partsOf(item).at(-1);
 export const currentStep = item => (item.done ? null : currentPart(item).steps.find(s => !s.done) || null);
 // Old "Next step" text is only used until the item has a step to show.
+// How much of a step is done, counted from its substeps.
+export const share = s => (s?.subs?.length ? s.subs.filter(x => x.done).length / s.subs.length : 0);
 export const nextText = item => { const s = currentStep(item); return s ? s.text : stepsOf(item).length ? '' : item.nextStep || ''; };
 export const nextLine = item => (!item.done && nextText(item) ? `Next: ${nextText(item)}` : '');
 

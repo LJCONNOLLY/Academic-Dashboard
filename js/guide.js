@@ -12,14 +12,16 @@ export const guide = () => [
     ['Open this site and type your password. Each browser stays signed in, so you only do this once per device. Bookmark it.'],
     [b('Home'), ' shows one thing to do next. Do it, then choose ', b('Done'), '. The next step appears.'],
     ['Hard to begin? Choose ', b('Start 25 minutes'), '. When time is up, you can add it to your writing log.'],
+    ['Under ', b('All your work'), ' on Home, every open project, date, and task is listed by tab. Choose any name to open it.'],
     ['To work on something different, pick it under ', b('Focus project'), '. Every device remembers your choice.'],
     ['Look at the top right corner. ', b('Saved'), ' means it is safe. ', b('Saving'), ' means wait a moment.'])),
   card('Add, finish, and delete', list(
     ['Type in any box that starts with ', b('New'), ', then press Enter.'],
     ['Check the box beside an item to complete it. Uncheck it to bring it back.'],
     ['Deleted items wait in ', to('trash', 'Trash'), ' until you restore them or delete them forever.'])),
-  card('Steps, parts, and the bar', list(
-    ['The bar at the top has one piece for each step. Dark blue is done, ', b('You are here'), ' is your current step, and pale blue is still ahead.'],
+  card('Steps, substeps, and the timeline', list(
+    ['The timeline at the top has one stop for each step. Choose a stop to check it off, and ', b('You are here'), ' slides forward.'],
+    [to('todo', 'To-do list'), ' shows every project as a checklist. Choose ', b('Substep'), ' to break a step into smaller pieces. Finish them all and the step checks itself.'],
     ['On a project page, check steps as you finish them. Choose ', b('Edit steps'), ' to change the words, dates, or order.'],
     ['For a long project, add named parts in ', b('Edit steps'), ', such as "Prospectus" or "Chapter 1." You see one part at a time, and the next one opens when you finish.'],
     ['A step can have its own date. Those dates show on the Calendar only, so Home stays calm.'],

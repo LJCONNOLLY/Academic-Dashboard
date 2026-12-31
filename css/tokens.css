@@ -1,34 +1,34 @@
 /* Change a color here and it changes everywhere on the site. */
 :root {
-  /* Sky, cream, and clay */
+  /* Baby blue, cream, and dusty terracotta */
   --sky: #C5DCEE;       /* headings, the next step, calendar events */
-  --sky-soft: #E4EFF7;  /* steps still ahead */
-  --sky-deep: #3E6E92;  /* finished steps and progress */
+  --sky-soft: #E3EEF7;  /* steps still ahead */
+  --sky-deep: #8C5E49;  /* finished steps and progress, in terracotta */
   --page: #FAF5EA;      /* cream, behind everything */
-  --tag: #ECD4C8;       /* dusty clay: labels and dates */
-  --brick: #A3563F;     /* terracotta: main buttons, where you are now */
-  --sage: #567A5F;      /* checkmarks */
+  --tag: #EAD6C9;       /* dusty clay: labels and dates */
+  --brick: #8C5E49;     /* terracotta: main buttons, where you are now */
+  --sage: #8C5E49;      /* checkmarks */
 
   /* Lighter and darker versions, for surfaces, edges, and text */
-  --rose: #E3D6CB;      /* quiet lines */
-  --melon: #F1DFD5;     /* open tab, today */
-  --sienna: #D9B3A1;    /* accents */
+  --rose: #E4D8CC;      /* quiet lines */
+  --melon: #F0E2D7;     /* open tab, today */
+  --sienna: #CDAA95;    /* accents */
   --slab: #FFFFFF;      /* cards */
   --well: #FFFFFF;      /* boxes you type in */
   --soft: #FAF5EA;      /* soft backgrounds */
-  --edge: #C9AFA1;      /* thin outlines */
-  --brick-dark: #7E3F2E;
-  --sage-dark: #3F5C47;
+  --edge: #C9B2A2;      /* thin outlines */
+  --brick-dark: #6B4636;
+  --sage-dark: #6B4636;
   --line: #8C7468;      /* borders of boxes and buttons */
   --ink: #382B25;       /* all text */
 
   --font-head: "Young Serif", Georgia, serif;
   --font-body: "Atkinson Hyperlegible Next", Verdana, sans-serif;
-  --radius: 22px;
+  --radius: 18px;
   --lift: 0 1px 2px rgb(56 43 37 / .06), 0 6px 20px rgb(56 43 37 / .07);
   --lift-small: 0 1px 3px rgb(56 43 37 / .1);
   --press: inset 0 1px 3px rgb(56 43 37 / .1);
-  --nav-width: 17rem;
+  --nav-width: 14.2rem;
   --nav-narrow: 5rem;
 }
 @font-face { font-family: "Young Serif"; font-weight: 100 900; font-display: swap;

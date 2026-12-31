@@ -24,7 +24,7 @@ const sample = (extra = {}) => new FakeGitHub({
   const groups = [
     async () => {
       const gh = sample(), p = await device(gh), q = await device(gh);
-      assert.deepEqual((await p.locator('nav a .nav-name').allInnerTexts()).slice(0, 3), ['Home', 'Dissertation', 'Exams']); assert.ok((await p.locator('#nav-rest').textContent()).includes('Wins')); pass('the Wins tab joins a menu that was saved without it');
+      assert.deepEqual((await p.locator('nav a .nav-name').allInnerTexts()).slice(0, 4), ['Home', 'To-do list', 'Dissertation', 'Exams']); assert.ok((await p.locator('#nav-rest').textContent()).includes('Wins')); pass('the Wins tab joins a menu that was saved without it');
       await go(p, 'wins'); await p.getByRole('button', { name: 'Log a win: Read' }).click(); await p.locator('#toast', { hasText: 'Logged: Read' }).waitFor(); await saved(p); assert.equal(wins(gh)[0].size, '1'); assert.equal(wins(gh)[0].date, '2027-05-20');
       await go(q, 'wins'); await q.clock.runFor(21000); await q.getByRole('link', { name: 'Read', exact: true }).waitFor(); pass('one tap logs a win, and another device shows it within 20 seconds');
       await p.getByRole('button', { name: 'Log a win: Read' }).click(); await undo(p); await saved(p); assert.equal(wins(gh).length, 1); pass('Undo removes a tap');

@@ -13,7 +13,7 @@ const lastWidth = {};
 let chosen = null;
 
 const pot = (x, y, k, fill, ahead) => s('g', { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k})` },
-  p('M-7 0C-17 -7 -17 -22 -6 -27V-33H6V-27C17 -22 17 -7 7 0Z', { fill, stroke: '#7E3F2E', 'stroke-width': ahead ? 1.8 : 1.2, 'stroke-dasharray': ahead ? '4 3' : null }),
+  p('M-7 0C-17 -7 -17 -22 -6 -27V-33H6V-27C17 -22 17 -7 7 0Z', { fill, stroke: '#6B4636', 'stroke-width': ahead ? 1.8 : 1.2, 'stroke-dasharray': ahead ? '4 3' : null }),
   !ahead && p('M-13 -14l4 4 4-4 5 4 4-4 4 4 5-4', { fill: 'none', stroke: '#FFF4EA', 'stroke-width': 1.8 }));
 
 // Layers in order. A long list is grouped by week, so a full year still draws fast.
@@ -52,7 +52,7 @@ function draw(box, { year, wins, goals, today, small }) {
   if (now !== null) {
     const at = Math.min(W - 38, Math.max(38, now));
     ends.push({ a: at - 38, b: at + 38, t: 0, y: 40 });
-    art.push(p(`M${now.toFixed(1)} 36V${base}`, { stroke: '#3D2119', 'stroke-width': 2, 'stroke-dasharray': '2 5' }), s('g', { class: 'today-pill' }, s('rect', { x: at - 34, y: 8, width: 68, height: 29, rx: 14.5, fill: '#3D2119' }), words(at, 28, 'Today', { 'font-size': 16, 'font-weight': 700, class: 'on-dark' })));
+    art.push(p(`M${now.toFixed(1)} 36V${base}`, { stroke: '#382B25', 'stroke-width': 2, 'stroke-dasharray': '2 5' }), s('g', { class: 'today-pill' }, s('rect', { x: at - 34, y: 8, width: 68, height: 29, rx: 14.5, fill: '#382B25' }), words(at, 28, 'Today', { 'font-size': 16, 'font-weight': 700, class: 'on-dark' })));
   }
   const marks = [...wins.filter(w => w.size === '3').map(w => ({ key: w.id, d: w.date, t: w.title, when: formatDate(w.date, { month: 'short', day: 'numeric' }), fill: AREA_COLORS[w.area] || AREA_COLORS.other, href: `#wins--${w.id}`, done: true })), ...goals];
   const stems = [], pots = [];
@@ -75,7 +75,7 @@ function draw(box, { year, wins, goals, today, small }) {
     const fall = m.key === fresh.id ? (grow - 1) * 150 : 0;
     const pick = () => { chosen = m.key; tell(box, m); };
     pots.push(s('g', { class: 'pot', tabindex: 0, role: 'button', 'data-keep': `pot-${small ? 's' : 'l'}-${m.key}`, 'aria-label': `${m.done ? 'Done' : 'Coming up'}: ${m.t}, ${m.when}`, onclick: pick, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } } },
-      s('circle', { class: 'pot-ring', cx: x, cy: y - 17 * k, r: 26 * k, fill: 'none', stroke: '#3D2119', 'stroke-width': 3 }), s('rect', { x: x - 22, y: y - 44, width: 44, height: 48, fill: 'transparent' }), pot(x, y + fall, k, m.done ? m.fill : '#FFFBF6', !m.done)),
+      s('circle', { class: 'pot-ring', cx: x, cy: y - 17 * k, r: 26 * k, fill: 'none', stroke: '#382B25', 'stroke-width': 3 }), s('rect', { x: x - 22, y: y - 44, width: 44, height: 48, fill: 'transparent' }), pot(x, y + fall, k, m.done ? m.fill : '#FFFBF6', !m.done)),
       label.length > 0 && s('g', { class: 'pot-label', 'aria-hidden': 'true', onclick: pick }, label));
   });
   const focus = box.contains(document.activeElement) && document.activeElement.dataset.keep;

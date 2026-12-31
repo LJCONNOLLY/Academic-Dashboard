@@ -7,6 +7,7 @@ import { focus, projectOf, isProject } from './plan.js';
 import { itemPage } from './itempage.js';
 import { track } from './steps.js';
 import { everything } from './everything.js';
+import { todo } from './todo.js';
 import { home } from './home.js';
 import { winsPage } from './winpage.js';
 import { articles } from './articles.js';
@@ -38,10 +39,11 @@ const EXTRA = [
   { id: 'trash', name: 'Trash', icon: 'trash' },
   { id: 'site-settings', name: 'Settings', icon: 'settings' },
 ];
-const OTHER = [...EXTRA, { id: 'search', name: 'Search' }];
+const TODO = { id: 'todo', name: 'To-do list', icon: 'check' };
+const OTHER = [TODO, ...EXTRA, { id: 'search', name: 'Search' }];
 // Extra cards on the pages of some kinds of items.
 const EXTRAS = { repeat: repeatPage, project: projectPage, practice: practicePage, idea: ideaPage };
-const BUILT = { home, calendar, wins: winsPage, teaching, course, dissertation, exams, articles, conferences, opportunities, center, jobs, ideas, custom, everything, guide, trash: pages.trash, 'site-settings': settings, search: () => search(query) };
+const BUILT = { home, calendar, wins: winsPage, teaching, course, dissertation, exams, articles, conferences, opportunities, center, jobs, ideas, custom, everything, todo, guide, trash: pages.trash, 'site-settings': settings, search: () => search(query) };
 
 let trackBox, nav, main, statusBox, banner, menuBtn, frame, shownPage, shownDay;
 
@@ -75,6 +77,7 @@ function navLink(tab, current) {
 let moreOpen = null;
 function drawNav() {
   const current = route(), shown = visibleTabs(), mains = MAIN_KINDS.map(k => shown.find(t => t.kind === k)).filter(Boolean);
+  mains.splice(1, 0, TODO);
   const open = moreOpen ?? !mains.some(t => t.id === current);
   const groups = new Map();
   for (const t of shown.filter(t => !isMain(t))) {
@@ -162,7 +165,7 @@ function evenly(heights, n) {
 }
 function layOut(items, fresh) {
   shownItems = items;
-  const columns = 1 + wide.filter(m => m.matches).length, runs = [];
+  const columns = Math.min(3, 1 + wide.filter(m => m.matches).length + (['home', 'todo'].includes(route()) && wide[0].matches)), runs = [];
   for (const el of items.flat(Infinity).filter(Boolean)) {
     const small = el.matches('.card') && !el.querySelector(FULL);
     if (small && Array.isArray(runs.at(-1))) runs.at(-1).push(el); else runs.push(small ? [el] : el);
@@ -180,7 +183,7 @@ function layOut(items, fresh) {
     cards.forEach((c, j) => cols[Math.min(where[j], cols.length - 1)].append(c));
     places.push(where);
     // Close enough: stretch the last card in each column so the bottoms line up.
-    const ends = cols.map(c => c.offsetHeight); if (Math.max(...ends) - Math.min(...ends) < 260) box.classList.add('even');
+    const ends = cols.map(c => c.offsetHeight); if (cards.length === 2 || Math.max(...ends) - Math.min(...ends) < 260) box.classList.add('even');
   });
 }
 for (const m of wide) m.addEventListener('change', () => {
@@ -193,6 +196,9 @@ function drawTrack() {
   const id = route(), tab = allTabs().find(t => t.id === id), found = tab && parts()[1] && findAnywhere(parts()[1]);
   const own = found && isProject(found.item) ? { ...found, tab } : tab && tab.kind !== 'home' ? projectOf(tab) : null;
   keepFocus(trackBox, () => trackBox.replaceChildren(track(own || focus(), { own: !!own, date: !own && id !== 'home' })));
+  // A long timeline scrolls inside its own box, with the current step in view.
+  const way = trackBox.querySelector('.way'), now = way?.querySelector('.stop.now');
+  if (now && way.scrollWidth > way.clientWidth) way.scrollLeft = now.offsetLeft - way.clientWidth / 2;
 }
 let pendingDraw = false, pressing = false, dragging = false;
 // Never redraw under someone's fingers: wait for typing, presses, and drags to end.

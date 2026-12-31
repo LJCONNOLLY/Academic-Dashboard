@@ -118,7 +118,7 @@ Object.assign(SCHEMA, {
 
 /* ---- Wins ---- */
 export const WIN_AREAS = [['writing', 'Writing'], ['talks', 'Conferences and talks'], ['exams', 'Exams and dissertation'], ['teaching', 'Teaching and service'], ['other', 'Everything else']];
-export const AREA_COLORS = { writing: '#B5674F', talks: '#7F9A80', exams: '#C9A096', teaching: '#E3AE92', other: '#D6B073' };
+export const AREA_COLORS = { writing: '#A9745C', talks: '#8FB4D0', exams: '#C9A096', teaching: '#D9B5A0', other: '#D8C3A0' };
 export const WIN_SIZES = [['1', 'Small win'], ['2', 'Step'], ['3', 'Milestone']];
 const AREA_FIELD = { key: 'area', label: 'Type', type: 'select', options: WIN_AREAS };
 Object.assign(SCHEMA, {

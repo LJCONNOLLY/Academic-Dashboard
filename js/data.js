@@ -20,7 +20,7 @@ const DATES_ONLY = new Set(['doneDates', 'skipDates']);
 const flat = v => v === null || ['string', 'number', 'boolean'].includes(typeof v);
 const isObject = x => x && typeof x === 'object' && !Array.isArray(x);
 function goodValue(k, v) {
-  if (LISTS.has(k)) return Array.isArray(v) && v.every(x => (DATES_ONLY.has(k) ? typeof x === 'string' : isObject(x) && typeof x.id === 'string' && Object.entries(x).every(([key, y]) => (key === 'done' ? typeof y === 'boolean' : typeof y === 'string' || typeof y === 'number'))));
+  if (LISTS.has(k)) return Array.isArray(v) && v.every(x => (DATES_ONLY.has(k) ? typeof x === 'string' : isObject(x) && typeof x.id === 'string' && Object.entries(x).every(([key, y]) => (key === 'done' ? typeof y === 'boolean' : key === 'subs' ? Array.isArray(y) && y.every(z => isObject(z) && typeof z.id === 'string' && Object.entries(z).every(([n, w]) => (n === 'done' ? typeof w === 'boolean' : typeof w === 'string'))) : typeof y === 'string' || typeof y === 'number'))));
   if (FLAGS.has(k)) return typeof v === 'boolean' || v === null;
   if (NUMBERS.has(k)) return typeof v === 'number' || typeof v === 'string' || v === null;
   return typeof v === 'string' || (v === null && k === 'file');
