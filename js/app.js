@@ -11,6 +11,7 @@ import { calendar } from './calendar.js';
 import { opportunities } from './opportunities.js';
 import { todayISO } from './dates.js';
 import * as pages from './pages.js';
+import { connectScreen } from './connect.js';
 
 const app = document.getElementById('app');
 const NARROW = 'acdash.navNarrow';
@@ -161,7 +162,7 @@ function drawFrame() {
   shownPage = null; bannerKey = '';
   if (!store.connection) {
     document.title = 'Dashboard 2027';
-    app.replaceChildren(pages.connect());
+    app.replaceChildren(connectScreen());
     return;
   }
   nav = h('nav', { class: 'nav', id: 'nav', 'aria-label': 'Tabs' });

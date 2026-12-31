@@ -4,15 +4,18 @@ const ROOT = path.join(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 exports.TOKEN = 'github_pat_invented_for_tests';
 
+// login.json is never read from disk, so tests do not depend on the real one.
 exports.serve = () => new Promise(done => {
+  const site = { login: null };
   const s = http.createServer((q, r) => {
     let p = decodeURIComponent(q.url.split('?')[0]);
     if (!p.startsWith('/site/')) { r.writeHead(404); return r.end(); }
     p = p.slice(6) || 'index.html';
+    if (p === 'login.json') { r.writeHead(site.login ? 200 : 404, { 'Content-Type': 'application/json' }); return r.end(site.login || ''); }
     const f = path.join(ROOT, p);
     if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
     r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'text/plain' }); r.end(fs.readFileSync(f));
-  }).listen(0, () => done({ url: `http://localhost:${s.address().port}/site/`, close: () => s.close() }));
+  }).listen(0, () => done(Object.assign(site, { url: `http://localhost:${s.address().port}/site/`, close: () => s.close() })));
 });
 
 class FakeGitHub {
@@ -28,6 +31,7 @@ class FakeGitHub {
       if (this.fail) return send(this.fail, { message: 'forced' });
       if (q.headers().authorization !== 'Bearer ' + exports.TOKEN) return send(401, { message: 'Bad credentials' });
       if (p === '') return send(200, { private: this.isPrivate });
+      if (p === '/git/blobs' && q.method() === 'POST') return this.readOnly ? send(403, { message: 'Resource not accessible by personal access token' }) : send(201, { sha: 'x' });
       if (p === '/contents/data') return Object.keys(this.files).length ? send(200, Object.entries(this.files).map(([n, f]) => ({ type: 'file', name: n + '.json', sha: f.sha }))) : send(404, {});
       const n = p.match(/^\/contents\/data\/(.+)\.json$/)?.[1];
       if (!n) return send(404, {});

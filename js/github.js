@@ -50,6 +50,10 @@ export class GitHub {
 
   repoInfo() { return this.call(''); }
 
+  // Confirms the token can write. This stores a tiny loose object that belongs
+  // to no file and that GitHub clears away by itself.
+  checkWrite() { return this.call('/git/blobs', { method: 'POST', body: { content: 'check', encoding: 'utf-8' } }); }
+
   // Returns [{ name, sha }] for every JSON file in the data folder.
   async list() {
     try {

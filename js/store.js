@@ -40,8 +40,8 @@ class Store extends EventTarget {
     return true;
   }
 
-  // Checks everything before saving the token.
-  async connect({ token, owner, repo }) {
+  // Makes sure the token opens a private repository and can save to it.
+  async verify({ token, owner, repo }) {
     const gh = new GitHub({ token, owner, repo });
     let info;
     try { info = await gh.repoInfo(); }
@@ -50,6 +50,13 @@ class Store extends EventTarget {
       throw e;
     }
     if (info.private !== true) throw new ApiError(0, 'That repository is public. For your privacy, the site only connects to a private one.', 'public');
+    await gh.checkWrite();
+    return gh;
+  }
+
+  // Checks everything before saving the token.
+  async connect({ token, owner, repo }) {
+    const gh = await this.verify({ token, owner, repo });
     this.write(K.conn, { token, owner, repo });
     this.gh = gh;
     this.failures = 0;

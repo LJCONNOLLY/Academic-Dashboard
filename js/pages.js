@@ -1,8 +1,9 @@
-// Trash, Settings, the Connect screen, and choosing between two versions.
+// Trash, Settings, and choosing between two versions.
 import { store } from './store.js';
 import { h, icon, button, card, panel, toast, dialog } from './ui.js';
 import { formatDate, formatStamp, isDate } from './dates.js';
 import { taskCard } from './fields.js';
+import { passwordSetup } from './connect.js';
 import { tabFor } from './tabs.js';
 
 /* ---- Tabs that arrive in a later phase ---- */
@@ -46,7 +47,7 @@ export async function askDisconnect() {
     title: 'Disconnect this browser?',
     body: h('div', {},
       unsaved > 0 && h('p', { class: 'notice' }, icon('alert'), 'Some changes on this device have not been saved to GitHub yet. Disconnecting will erase them.'),
-      h('p', {}, 'This removes the token and all saved copies from this browser. Your data on GitHub is not affected.')),
+      h('p', {}, 'This removes the token and all saved copies from this browser. Your data on GitHub is not affected, and you can sign in again.')),
     actions: [{ label: 'Disconnect', value: true, kind: 'main' }, { label: 'Stay connected', value: false }],
   });
   if (!yes) return;
@@ -61,6 +62,7 @@ export function settings() {
       h('p', {}, `Your data lives in ${c.owner}/${c.repo}.`),
       h('p', {}, 'Your token is saved only in this browser.'),
       button('Disconnect', askDisconnect, { kind: 'main' })),
+    card('Password login', passwordSetup(() => store.connection)),
   ];
 }
 
@@ -94,35 +96,4 @@ export function openConflict(c) {
       { label: 'Keep both', value: 'both' },
       { label: 'Decide later', value: null }],
   }).then(choice => choice && store.resolve(c.id, choice));
-}
-
-/* ---- Connect screen ---- */
-export function connect() {
-  const guess = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : '';
-  const token = h('input', { id: 'token', type: 'password', autocomplete: 'off', spellcheck: 'false', autocapitalize: 'none', required: true, 'aria-describedby': 'token-help' });
-  const owner = h('input', { id: 'owner', value: guess, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', required: true });
-  const repo = h('input', { id: 'repo', value: 'dashboard-2027-data', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', required: true });
-  const error = h('p', { class: 'notice', role: 'alert', hidden: true });
-  const go = h('button', { class: 'btn btn-main', type: 'submit' }, 'Connect');
-  const fail = m => { error.replaceChildren(icon('alert'), m); error.hidden = false; };
-  return h('main', { class: 'connect' }, h('div', { class: 'card' },
-    h('h1', {}, 'Connect your dashboard'),
-    h('p', {}, 'Your information is kept in a private GitHub repository. Enter your access token to open it here.'),
-    h('form', {
-      onsubmit: async e => {
-        e.preventDefault();
-        error.hidden = true;
-        const t = token.value.trim();
-        if (/^(ghp|gho|ghu|ghs)_/.test(t)) return fail('That is a classic token, which can open all of your repositories. Please create a fine-grained token instead. It starts with github_pat_.');
-        if (!/^github_pat_\w+$/.test(t)) return fail('That does not look like a fine-grained token. It should start with github_pat_.');
-        go.disabled = true; go.textContent = 'Connecting';
-        try { await store.connect({ token: t, owner: owner.value.trim(), repo: repo.value.trim() }); token.value = ''; store.emit('connection'); }
-        catch (err) { fail(err.message); go.disabled = false; go.textContent = 'Connect'; }
-      },
-    },
-    h('label', { for: 'token' }, 'Access token'), token,
-    h('p', { id: 'token-help', class: 'small' }, 'The token is saved only in this browser. Use a device that you trust.'),
-    h('label', { for: 'owner' }, 'GitHub username'), owner,
-    h('label', { for: 'repo' }, 'Private data repository'), repo,
-    error, go)));
 }

@@ -278,3 +278,9 @@ a.chip:hover .chip-title { text-decoration: underline; }
   .day-count { display: inline-flex; align-items: center; gap: 1px; padding: 0 .3rem; border-radius: 99px; background: var(--light-terracotta); font-size: .75rem; line-height: 1.4; }
   .day-count .icon { width: .75rem; height: .75rem; }
 }
+
+/* Signing in */
+.stack { display: grid; gap: .8rem; }
+.stack > .btn { justify-self: start; }
+.link-row .btn { flex: none; }
+.stack textarea { font-size: .85rem; overflow-wrap: anywhere; }
