@@ -102,10 +102,9 @@ export function home(tab) {
   const late = overdue(today), next = upcoming(today).slice(0, 5), missing = allNeeds();
   const dates = upcoming(today);
   return [
-    h('header', { class: 'panel hero' }, scene(next.map(d => ({ days: daysBetween(today, d.date), top: String(Number(d.date.slice(8))), label: formatDate(d.date, { month: 'short' }), urgent: d.committed && daysBetween(today, d.date) <= 7, optional: !d.committed }))),
-      h('div', {}, h('h1', { tabindex: '-1' }, hello), h('p', {}, `Today is ${formatLong(today)}.`)),
-      h('span', { class: 'date-tile', 'aria-hidden': 'true' }, formatDate(today, { month: 'short' }), h('span', { class: 'numeral' }, String(Number(today.slice(8))))),
-      next.length > 0 && h('p', { class: 'horizon-note', 'aria-hidden': 'true' }, 'Your next dates, nearest in front')),
+    h('header', { class: 'panel hero' }, scene(),
+      h('div', {}, h('h1', { tabindex: '-1' }, hello), h('p', {}, `Today is ${formatLong(today)}.`),
+        next.length > 0 && h('p', { class: 'next-up' }, 'Next up ', [...new Set(next.map(d => d.date))].slice(0, 3).map(d => h('span', {}, formatDate(d, { month: 'short', day: 'numeric' })))))),
     h('div', { class: 'home-grid' },
       h('div', { class: 'home-main' },
         weekCard(today),

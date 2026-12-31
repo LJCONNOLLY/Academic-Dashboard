@@ -3,7 +3,7 @@
 import { h, s } from './ui.js';
 import { linkTo } from './fields.js';
 
-const C = { cream: '#FFF1E6', white: '#FFF8F2', blue: '#567A5F', pale: '#CEAEAB', terra: '#AF332A', blush: '#EFB7A2', sienna: '#E47E61', brown: '#2C1210' };
+const C = { cream: '#FFF1E6', white: '#FFF8F2', blue: '#567A5F', pale: '#D9BDB2', terra: '#B5674F', blush: '#F0C9B6', sienna: '#D99A80', brown: '#3D2119' };
 const rect = (x, y, width, height, fill, o) => s('rect', { x, y, width, height, fill, ...o });
 const dot = (cx, cy, r, fill, o) => s('circle', { cx, cy, r, fill, ...o });
 const path = (d, fill, o) => s('path', { d, fill, ...o });
