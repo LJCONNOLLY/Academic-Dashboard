@@ -3,13 +3,23 @@
 import { h, s } from './ui.js';
 import { linkTo } from './fields.js';
 
-const C = { cream: '#FBF5E9', white: '#FFFFFF', blue: '#BFDDF0', pale: '#E3F1FA', terra: '#B5573A', blush: '#F1D3C6', brown: '#3B2A24' };
+const C = { cream: '#FFF1E6', white: '#FFF8F2', blue: '#567A5F', pale: '#CEAEAB', terra: '#AF332A', blush: '#EFB7A2', sienna: '#E47E61', brown: '#2C1210' };
 const rect = (x, y, width, height, fill, o) => s('rect', { x, y, width, height, fill, ...o });
 const dot = (cx, cy, r, fill, o) => s('circle', { cx, cy, r, fill, ...o });
 const path = (d, fill, o) => s('path', { d, fill, ...o });
 const line = (d, stroke, w, o) => s('path', { d, fill: 'none', stroke, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...o });
 
+const zig = (y, color, w) => line(`M-10 ${y + 8}L0 ${y}L10 ${y + 8}L20 ${y}L30 ${y + 8}L40 ${y}L50 ${y + 8}`, color, w);
 const PRINTS = {
+  steps: [48, 48, () => [rect(0, 0, 48, 48, C.terra), path('M0 48V38H8V28H16V18H32V28H40V38H48V48z', C.blush), path('M16 48V38H32V48z', C.terra), path('M0 0H48V4H32V10H16V4H0z', C.sienna)]],
+  zigzag: [40, 48, () => [rect(0, 0, 40, 48, C.cream), zig(4, C.terra, 6), zig(16, C.sienna, 6), zig(28, C.blue, 6), zig(40, C.blush, 5)]],
+  diamonds: [56, 56, () => [rect(0, 0, 56, 56, C.blue), path('M28 3L53 28L28 53L3 28z', C.blush), path('M28 13L43 28L28 43L13 28z', C.terra), path('M28 22L34 28L28 34L22 28z', C.cream), ...[[0, 0], [56, 0], [0, 56], [56, 56]].map(([x, y]) => path(`M${x} ${y - 9}L${x + 9} ${y}L${x} ${y + 9}L${x - 9} ${y}z`, C.cream))]],
+  strata: [120, 70, () => [rect(0, 0, 120, 70, C.blush), ...[[12, C.sienna], [24, C.terra], [36, C.pale], [46, C.sienna], [56, C.terra]].map(([y, color]) => path(`M0 ${y}C20 ${y - 7} 40 ${y + 7} 60 ${y}S100 ${y - 7} 120 ${y}V70H0z`, color))]],
+  sunrise: [64, 44, () => [rect(0, 0, 64, 44, C.blush), dot(32, 44, 30, C.sienna), dot(32, 44, 23, C.cream), dot(32, 44, 16, C.terra), dot(32, 44, 8, C.blush)]],
+  cactus: [64, 66, () => [rect(0, 0, 64, 66, C.cream), line('M22 60V20M22 46H10V32M22 40H34V26', C.blue, 8), dot(50, 16, 8, C.sienna), line('M44 58H60', C.terra, 4), dot(52, 42, 2.5, C.terra)]],
+  serape: [40, 72, () => [[0, 14, C.terra], [14, 4, C.cream], [18, 8, C.sienna], [26, 4, C.blue], [30, 10, C.blush], [40, 4, C.blue], [44, 8, C.sienna], [52, 4, C.cream], [56, 16, C.terra]].map(([y, height, color]) => rect(0, y, 40, height, color))],
+  arrows: [44, 40, () => [rect(0, 0, 44, 40, C.pale), line('M4 2L22 16L40 2', C.terra, 6), line('M4 20L22 34L40 20', C.cream, 5), dot(0, 26, 3, C.blue), dot(44, 26, 3, C.blue)]],
+  mesas: [110, 72, () => [rect(0, 0, 110, 72, C.blush), dot(80, 18, 10, C.cream), path('M0 72V52L8 50L12 28H40L45 50L58 56V72z', C.terra), path('M52 72L60 50L64 40H92L97 52L110 58V72z', C.sienna), rect(0, 64, 110, 8, C.blue)]],
   polka: [32, 32, () => [rect(0, 0, 32, 32, C.terra), dot(8, 8, 5, C.cream), dot(24, 24, 5, C.cream)]],
   gingham: [32, 32, () => [rect(0, 0, 32, 32, C.white), rect(0, 0, 16, 32, C.blue, { opacity: .6 }), rect(0, 0, 32, 16, C.blue, { opacity: .6 }), rect(0, 0, 16, 16, C.blue)]],
   stripes: [36, 36, () => [rect(0, 0, 36, 36, C.cream), rect(0, 0, 14, 36, C.terra), rect(23, 0, 4, 36, C.blue)]],
@@ -31,9 +41,9 @@ const PRINTS = {
     path('M18 17c8-3 13 4 22 1c-7 6-15 4-22-1zM52 36c8-4 13 3 20 0c-6 6-13 5-20 0zM6 56c7-3 12 3 19 1c-6 5-13 4-19-1z', C.terra)]],
   cow: [96, 80, () => [rect(0, 0, 96, 80, C.white), path('M10 14c8-10 24-9 28 0s-2 12-9 13-6 10-14 8S2 24 10 14z', C.blue), path('M58 6c9-5 24-2 25 8s-9 9-13 15-14 5-17-2-4-16 5-21z', C.terra), path('M36 48c9-6 20 0 22 8s-5 18-15 16-19-4-18-12 4-8 11-12z', C.terra), path('M76 46c7-3 14 3 13 10s-8 13-14 9-6-16 1-19z', C.blue), path('M8 58c5-4 11 0 10 6s-8 9-12 4-2-7 2-10z', C.blue), path('M46 32c3-3 8-1 8 3s-6 5-8 3-2-4 0-6z', C.blue)]],
 };
-export const PRINT_LABELS = { polka: 'Polka dots', gingham: 'Gingham', stripes: 'Stripes', floral: 'Floral', lace: 'Lace', knit: 'Knit', leopard: 'Leopard', zebra: 'Zebra', cow: 'Cow' };
+export const PRINT_LABELS = { steps: 'Adobe steps', zigzag: 'Zigzag', diamonds: 'Diamond weave', strata: 'Red rock layers', sunrise: 'Sunrise', cactus: 'Cactus', serape: 'Blanket stripes', arrows: 'Chevrons', mesas: 'Mesas', polka: 'Polka dots', gingham: 'Gingham', stripes: 'Stripes', floral: 'Floral', lace: 'Lace', knit: 'Knit', leopard: 'Leopard', zebra: 'Zebra', cow: 'Cow' };
 export const PRINT_NAMES = Object.keys(PRINTS);
-const BY_KIND = { teaching: 'polka', course: 'gingham', dissertation: 'floral', exams: 'knit', articles: 'leopard', conferences: 'stripes', opportunities: 'lace', center: 'zebra', jobs: 'cow' };
+const BY_KIND = { teaching: 'steps', course: 'sunrise', dissertation: 'diamonds', exams: 'zigzag', articles: 'strata', conferences: 'mesas', opportunities: 'cactus', center: 'serape', jobs: 'arrows', ideas: 'polka' };
 
 export const printFor = (tab, i = 0) => (PRINTS[tab.print] ? tab.print : BY_KIND[tab.kind] || PRINT_NAMES[i % PRINT_NAMES.length]);
 

@@ -132,8 +132,56 @@ function keepFocus(root, draw) {
 const typing = () => main.contains(document.activeElement) &&
   document.activeElement.matches('input:not([type=checkbox]), textarea, select');
 
-// Never redraw under someone's fingers: wait for typing, presses, and drags to end.
+// Neighboring cards share two or three columns on a laptop. Each card goes to
+// the column that keeps the bottoms closest to even, then stays there while
+// the page is open.
+const wide = [matchMedia('(min-width: 1200px)'), matchMedia('(min-width: 1850px)')];
+let places = [], shownItems = [];
+const FULL = '.month, .week, .board, .lists, .full-width';
+function evenly(heights, n) {
+  const sizes = Array(n).fill(0);
+  if (heights.length > 9) return heights.map(x => { const k = sizes.indexOf(Math.min(...sizes)); sizes[k] += x; return k; });
+  let best = Infinity, where = [];
+  const now = [];
+  const place = i => {
+    if (i === heights.length) { const top = Math.max(...sizes); if (top < best - 8) { best = top; where = [...now]; } return; }
+    // A new column is only opened after the one before it, so the first card stays top left.
+    const open = Math.min(n, Math.max(-1, ...now.slice(0, i)) + 2);
+    for (let k = 0; k < open; k++) if (sizes[k] + heights[i] < best) { now[i] = k; sizes[k] += heights[i]; place(i + 1); sizes[k] -= heights[i]; }
+  };
+  place(0);
+  return where;
+}
+function layOut(items, fresh) {
+  shownItems = items;
+  const columns = 1 + wide.filter(m => m.matches).length, runs = [];
+  for (const el of items.flat(Infinity).filter(Boolean)) {
+    const small = el.matches('.card') && !el.querySelector(FULL) && !el.matches('.folders-wrap');
+    if (small && Array.isArray(runs.at(-1))) runs.at(-1).push(el); else runs.push(small ? [el] : el);
+  }
+  const old = places; places = [];
+  main.replaceChildren(...runs.map(run => (Array.isArray(run) && (columns < 2 || run.length < 2) ? run : [run])).flat().map(x => {
+    if (!Array.isArray(x)) return x;
+    const n = Math.min(columns, x.length), box = h('div', { class: `cols cols-${n}` }, Array.from({ length: n }, () => h('div', { class: 'col' })));
+    box.cards = x; box.firstElementChild.append(...x);
+    return box;
+  }));
+  main.querySelectorAll('.cols').forEach((box, i) => {
+    const cols = [...box.children], cards = box.cards, kept = !fresh && old[i]?.length === cards.length && old[i];
+    const where = kept || evenly(cards.map(c => c.offsetHeight + 24), cols.length);
+    cards.forEach((c, j) => cols[Math.min(where[j], cols.length - 1)].append(c));
+    places.push(where);
+    // Close enough: stretch the last card in each column so the bottoms line up.
+    const ends = cols.map(c => c.offsetHeight); if (Math.max(...ends) - Math.min(...ends) < 260) box.classList.add('even');
+  });
+}
+for (const m of wide) m.addEventListener('change', () => {
+  if (!frame?.isConnected) return;
+  // Moves the same cards, so nothing typed or opened is lost.
+  const at = document.activeElement; layOut(shownItems, true); if (at?.isConnected && at !== document.activeElement) at.focus({ preventScroll: true });
+});
 let pendingDraw = false, pressing = false, dragging = false;
+// Never redraw under someone's fingers: wait for typing, presses, and drags to end.
 const busy = () => typing() || pressing || dragging;
 function drawPage() {
   pendingDraw = false;
@@ -146,7 +194,7 @@ function drawPage() {
   shownPage = key; shownDay = todayISO();
   const draw = () => {
     const found = itemId && findAnywhere(itemId);
-    main.replaceChildren(...(found ? itemPage(tab, found.file, found.item, { extra: EXTRAS[found.item.type]?.(found.file, found.item) || [] }) : itemId ? pages.gone(tab) : (page || custom)(tab)));
+    layOut(found ? itemPage(tab, found.file, found.item, { extra: EXTRAS[found.item.type]?.(found.file, found.item) || [] }) : itemId ? pages.gone(tab) : (page || custom)(tab), moved);
   };
   if (moved) {
     draw();

@@ -67,7 +67,7 @@ const sample = () => new FakeGitHub({
       await go(p, 'home'); const t = await p.locator('main').innerText(); assert.ok(t.includes('3 committed deadlines close together')); assert.ok(t.includes('Overdue (1)')); assert.ok(!t.includes('Old call'));
       pass('Home: crunch check counts the new card once, overdue shown, old optional calls are not overdue');
       await go(p, 'articles--a1'); await p.getByRole('button', { name: 'Make top priority' }).click(); await go(p, 'home'); assert.ok((await p.locator('.card').filter({ hasText: 'Top 3' }).innerText()).includes('Teapots')); pass('top priorities');
-      assert.equal(await p.locator('.folder').count(), 9); await p.locator('.folder').nth(4).focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(100); assert.ok(p.url().endsWith('#articles')); pass('nine folders open their tabs, by keyboard too');
+      assert.equal(await p.locator('.folder').count(), 10); await p.locator('.folder').nth(4).focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(100); assert.ok(p.url().endsWith('#articles')); pass('ten folders open their tabs, by keyboard too');
     },
     async () => { const gh = sample(), p = await device(gh), m = await device(gh, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
       for (const [q, w] of [[p, 1440], [m, 375]]) for (const h of ['home', 'articles', 'articles--a1', 'conferences', 'conferences--c1', 'conferences--c2', 'opportunities', 'opportunities--o1', 'jobs']) {

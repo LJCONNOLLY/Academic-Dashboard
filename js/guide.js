@@ -10,7 +10,8 @@ export const guide = () => [
   panel('Guide', 'How to use this dashboard, in plain language.'),
   card('Every day', steps(
     ['Open this site and type your password. Each browser stays signed in, so you only do this once per device. Bookmark it.'],
-    ['Start on ', b('Home'), '. It shows your top 3 priorities, today, the next 5 deadlines, and a warning if deadlines pile up.'],
+    ['Start on ', b('Home'), '. It shows your week, your top 3 priorities, the next 5 deadlines, and a warning if deadlines pile up.'],
+    ['Choose a day in ', b('This week'), ' to see what is on it. A task you add there gets that day as its due date.'],
     ['Open anything by choosing its name. Type, and it saves by itself.'],
     ['Look at the top right corner. ', b('Saved'), ' means it is safe. ', b('Saving'), ' means wait a moment.'])),
   card('Add, finish, and delete', list(

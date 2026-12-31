@@ -28,7 +28,7 @@ export function calendarEvents() {
       where: e.location, look: 'event', group: `cal-${e.key}`, label: String(e.calendar) };
   });
 }
-function siteDates() {
+export function siteDates() {
   return allDates(true).map(d => ({ id: `${d.item.id}-${d.what}-${d.date}`, from: d.date, to: d.end, title: titleOf(d.item), time: d.item.dueTime || '', sort: '~', where: d.item.location,
     look: !d.committed ? 'optional' : d.kind === 'deadline' ? 'deadline' : 'date', what: d.what, group: d.tab?.id || 'home', label: d.tab?.name || 'Home', href: linkTo(d.tab, d.item) }));
 }

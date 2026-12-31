@@ -37,6 +37,11 @@ const CSV = '\uFEFF"Key","Item Type","Publication Year","Author","Title","Url","
   };
 
   const groups = [
+    async () => { const gh = sample(), p = await device(gh); await go(p, 'home'); // the week strip, January 17 to 23
+      assert.equal(await p.locator('.strip-day').count(), 7); assert.equal(await p.locator('.strip-day[aria-pressed=true] strong').innerText(), '20');
+      await p.fill('#qa-title', 'Polish the kettle'); await p.getByRole('button', { name: /^Fri 22/ }).click(); assert.equal(await p.inputValue('#qa-title'), 'Polish the kettle'); assert.equal(await p.inputValue('#qa-due'), '2027-01-22');
+      await p.locator('.week-card').getByRole('button', { name: 'Add', exact: true }).click(); await saved(p); assert.equal(gh.items('tasks')[0].due, '2027-01-22'); assert.ok((await p.locator('.day-box').innerText()).includes('Polish the kettle'));
+      await p.getByRole('button', { name: 'Week after' }).click(); await p.getByRole('button', { name: /^Thu 28/ }).click(); assert.ok((await p.locator('.day-box').innerText()).includes('Prep chat')); await p.getByRole('button', { name: 'Back to today' }).click(); assert.equal(await p.locator('.strip-day[aria-pressed=true] strong').innerText(), '20'); pass('the week strip picks a day, lists it, and adds to it'); },
     async () => { const gh = sample(), p = await device(gh), q = await device(gh); await go(p, 'articles--a1'); await go(q, 'articles--a1'); // steps and the bar
       assert.equal(await pct(p), '0'); const boxes = p.locator('.timeline input[type=checkbox]'); assert.equal(await boxes.count(), 4);
       await boxes.nth(0).check(); assert.equal(await pct(p), '25'); await p.getByText('1 of 4 done, 25%').first().waitFor(); await p.getByText('Up next: Draft the lid section').waitFor();
